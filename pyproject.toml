@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=84.2"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ecoscience"
+version = "0.1.0.dev0"
+description = "Model-independent scientific method registry and validation framework for ecology (pre-alpha; no scientific methods yet)."
+readme = "README.md"
+# Supported target. Verified versions are recorded in docs/decisions/0004-python-environment.md.
+requires-python = ">=3.11"
+# Lower bounds are the versions actually tested; older versions are untested.
+dependencies = [
+    "PyYAML>=6.0.5",
+    "jsonschema>=4.26.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=9.2.0"]
+
+[project.scripts]
+ecoscience = "ecoscience.cli:main"
+
+[tool.setuptools.package-data]
+# The schemas live inside the package so that wheels and editable installs
+# resolve them the same way (importlib.resources). This is their only copy.
+ecoscience = ["schemas/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Fixture registries contain deliberately hostile .py files; never collect them.
+norecursedirs = [".*", "build", "dist", "*.egg", "venv", "fixtures"]

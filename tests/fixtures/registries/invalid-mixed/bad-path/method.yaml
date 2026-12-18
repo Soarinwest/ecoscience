@@ -1,0 +1,8 @@
+# FIXTURE: document path escapes the package directory.
+schema_version: 1
+id: "fixture.bad-path"
+version: "0.1.0"
+title: "FIXTURE bad path: synthetic package, not a scientific method"
+review_state: "DRAFT"
+documents:
+  methodology: "../good/methodology.md"

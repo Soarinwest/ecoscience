@@ -1,0 +1,8 @@
+# FIXTURE: synthetic test package. Not a scientific method; never reviewed.
+schema_version: 1
+id: "fixture.beta"
+version: "1.10.0"
+title: "FIXTURE beta: synthetic package, not a scientific method"
+review_state: "DRAFT"
+related_methods:
+  - "fixture.alpha"

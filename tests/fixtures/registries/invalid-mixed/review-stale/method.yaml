@@ -1,0 +1,13 @@
+# FIXTURE: claims SCIENTIFICALLY_REVIEWED but the only review record is for an older
+# version. The review record is fabricated test input; no review occurred.
+schema_version: 1
+id: "fixture.review-stale"
+version: "0.2.0"
+title: "FIXTURE stale review: synthetic package, not a scientific method"
+review_state: "SCIENTIFICALLY_REVIEWED"
+reviews:
+  - kind: "scientific"
+    reviewer: "SYNTHETIC FIXTURE - no review occurred"
+    date: "2026-01-15"
+    method_version: "0.1.0"
+    evidence: "review-evidence.md"

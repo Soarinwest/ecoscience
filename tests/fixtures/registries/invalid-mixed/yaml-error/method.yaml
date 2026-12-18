@@ -1,0 +1,7 @@
+# FIXTURE: repeated key. A permissive YAML loader would silently keep the last value.
+schema_version: 1
+id: "fixture.yaml-error"
+version: "0.1.0"
+title: "FIXTURE yaml error: synthetic package, not a scientific method"
+review_state: "DRAFT"
+id: "fixture.something-else"

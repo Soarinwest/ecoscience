@@ -1,0 +1,11 @@
+# FIXTURE: references a method that is not in this root and a check that is not registered.
+schema_version: 1
+id: "fixture.broken-ref"
+version: "0.1.0"
+title: "FIXTURE broken reference: synthetic package, not a scientific method"
+review_state: "DRAFT"
+related_methods:
+  - "fixture.does-not-exist"
+checks:
+  - id: "fixture.unregistered-check"
+    requirement: "mandatory"

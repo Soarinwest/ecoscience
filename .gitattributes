@@ -1,0 +1,21 @@
+# Line endings for files this project authors: source, schemas, manifests,
+# documentation and text fixtures are stored and checked out with LF on every
+# platform, so their bytes (and any checksums of them) do not depend on a
+# contributor's core.autocrlf setting.
+#
+# This applies only to files committed to this repository. It does NOT
+# normalize user-owned input data.
+#
+# Anything not listed is left byte-for-byte as committed (no conversion).
+* -text
+
+*.py      text eol=lf
+*.toml    text eol=lf
+*.txt     text eol=lf
+*.md      text eol=lf
+*.json    text eol=lf
+*.yaml    text eol=lf
+*.yml     text eol=lf
+*.csv     text eol=lf
+.gitignore      text eol=lf
+.gitattributes  text eol=lf

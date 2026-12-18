@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ecoscience:schema:validation-result:1",
+  "title": "EcoScience validation result envelope, format version 1",
+  "description": "Machine-readable output of `ecoscience list` and `ecoscience validate-packages`. This is a structural validation report, not a scientific run record. Usage errors (exit 2) produce no envelope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "format_version", "ecoscience_version", "command", "scope", "outcome", "exit_code", "packages", "counts", "results"],
+  "properties": {
+    "format": { "const": "ecoscience.validation-result" },
+    "format_version": { "type": "integer", "const": 1 },
+    "ecoscience_version": { "description": "ecoscience software version that produced the report", "type": "string" },
+    "command": { "enum": ["list", "validate-packages"] },
+    "scope": { "description": "What was and was not checked", "type": "string" },
+    "outcome": { "enum": ["BLOCKED", "UNRESOLVED", "NO_BLOCKING_FINDINGS", "NO_PACKAGES"] },
+    "exit_code": {
+      "description": "0 no blocking findings within the checked scope; 1 failed mandatory requirement; 3 check execution/internal error; 4 mandatory unresolved requirement",
+      "enum": [0, 1, 3, 4]
+    },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "method_id", "method_version", "title", "review_state", "has_blocking_findings"],
+        "properties": {
+          "path": { "description": "package directory relative to the registry root", "type": "string" },
+          "method_id": { "description": "null unless the manifest passed schema validation", "type": ["string", "null"] },
+          "method_version": { "type": ["string", "null"] },
+          "title": { "type": ["string", "null"] },
+          "review_state": { "type": ["string", "null"] },
+          "has_blocking_findings": { "type": "boolean" }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["PASS", "FAIL", "INCONCLUSIVE", "NOT_APPLICABLE", "NOT_RUN", "ERROR"],
+      "properties": {
+        "PASS": { "$ref": "#/$defs/count" },
+        "FAIL": { "$ref": "#/$defs/count" },
+        "INCONCLUSIVE": { "$ref": "#/$defs/count" },
+        "NOT_APPLICABLE": { "$ref": "#/$defs/count" },
+        "NOT_RUN": { "$ref": "#/$defs/count" },
+        "ERROR": { "$ref": "#/$defs/count" }
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/result" }
+    }
+  },
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check_id", "check_version", "phase", "subject", "status", "requirement", "rationale", "evidence", "remediation", "requires_human_review"],
+      "properties": {
+        "check_id": { "type": "string" },
+        "check_version": { "type": "string" },
+        "phase": { "enum": ["package-validation"] },
+        "subject": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "path", "method_id"],
+          "properties": {
+            "kind": { "enum": ["registry", "package"] },
+            "path": { "description": "relative to the registry root; '.' is the root itself", "type": "string" },
+            "method_id": { "type": ["string", "null"] }
+          }
+        },
+        "status": { "enum": ["PASS", "FAIL", "INCONCLUSIVE", "NOT_APPLICABLE", "NOT_RUN", "ERROR"] },
+        "requirement": { "enum": ["mandatory", "advisory"] },
+        "rationale": { "type": "string", "minLength": 1 },
+        "evidence": { "type": "array", "items": { "type": "string" } },
+        "remediation": { "type": ["string", "null"] },
+        "requires_human_review": { "type": "boolean" }
+      }
+    }
+  }
+}

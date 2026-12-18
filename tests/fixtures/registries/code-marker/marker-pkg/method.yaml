@@ -1,0 +1,9 @@
+# FIXTURE: structurally valid package whose directory also contains Python files that
+# write EXECUTED.marker if anything imports or runs them. The registry must never do so.
+schema_version: 1
+id: "fixture.code-marker"
+version: "0.1.0"
+title: "FIXTURE code marker: synthetic package, not a scientific method"
+review_state: "DRAFT"
+documents:
+  methodology: "implementations/run_me.py"

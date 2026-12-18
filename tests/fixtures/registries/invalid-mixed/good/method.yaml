@@ -1,0 +1,8 @@
+# FIXTURE: synthetic, structurally valid package sharing a root with invalid ones.
+schema_version: 1
+id: "fixture.good"
+version: "0.1.0"
+title: "FIXTURE good: synthetic package, not a scientific method"
+review_state: "DRAFT"
+documents:
+  methodology: "methodology.md"

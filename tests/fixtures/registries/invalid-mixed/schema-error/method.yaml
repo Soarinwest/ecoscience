@@ -1,0 +1,6 @@
+# FIXTURE: misspelled field (titel), so title is missing; version is not MAJOR.MINOR.PATCH.
+schema_version: 1
+id: "fixture.schema-error"
+version: "1.0"
+titel: "FIXTURE schema error: synthetic package, not a scientific method"
+review_state: "DRAFT"

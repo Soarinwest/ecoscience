@@ -1,0 +1,6 @@
+# FIXTURE: same ID as dup-a with a different version. Phase 1 allows one package per ID.
+schema_version: 1
+id: "fixture.duplicate"
+version: "0.2.0"
+title: "FIXTURE duplicate B: synthetic package, not a scientific method"
+review_state: "DRAFT"
