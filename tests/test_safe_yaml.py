@@ -40,8 +40,8 @@ def test_utf8_bom_is_accepted():
 
 
 REJECTED = [
-    pytest.param("a: 1\na: 2\n", "duplicate key 'a' (first defined on line 1)", id="duplicate-key"),
-    pytest.param("a: {b: 1, b: 2}\n", "duplicate key 'b'", id="duplicate-key-flow"),
+    pytest.param("a: 1\na: 2\n", "duplicate key (first defined on line 1)", id="duplicate-key"),
+    pytest.param("a: {b: 1, b: 2}\n", "duplicate key (first defined on line 1)", id="duplicate-key-flow"),
     pytest.param('a: &x "v"\n', "anchors", id="anchor"),
     pytest.param("b: *x\n", "aliases", id="alias"),
     pytest.param('base: {k: "v"}\nchild:\n  <<: *base\n', "aliases", id="merge-key"),
@@ -62,8 +62,8 @@ REJECTED = [
     *[pytest.param(f"a: {value}\n", "quote it", id=f"number-like-{value}")
       for value in ["0012", "007.5", "1.0.0", "2026-12-18", "0x1F", "0o17", "1_000", "1:20",
                     "+1", ".5", ".inf", "-.Inf", ".NaN", "1e999", "3rd-visit"]],
-    pytest.param("version: 1.10\n", "would be read as the number 1.1", id="version-1.10"),
-    pytest.param("a: 2.50\n", "would be read as the number 2.5", id="trailing-fraction-zero"),
+    pytest.param("version: 1.10\n", "would be read as a number", id="version-1.10"),
+    pytest.param("a: 2.50\n", "would be read as a number", id="trailing-fraction-zero"),
     pytest.param("", "contains no YAML document", id="empty-file"),
     pytest.param("# only a comment\n", "contains no YAML document", id="comment-only"),
 ]
@@ -92,6 +92,53 @@ def test_errors_report_line_and_column_without_quoting_the_file():
     assert "unclosed-secret-value" not in str(err)
 
 
+# Distinctive synthetic marker: if it reaches a message, the message quotes the file.
+CANARY = "CANARY9f3e"
+
+
+@pytest.mark.parametrize("text", [
+    pytest.param("a: yes\n", id="yaml11-word"),
+    pytest.param(f"a: 0012{CANARY}\n", id="number-like"),
+    pytest.param("a: 4448.8000\n", id="trailing-zeros"),
+    pytest.param(f"{CANARY}: 1\n{CANARY}: 2\n", id="duplicate-key"),
+    pytest.param(f"a: !{CANARY} x\n", id="tag"),
+    pytest.param(f'a: !{CANARY}!x "v"\n', id="undefined-tag-handle"),
+    pytest.param(f"a: [{CANARY}\n", id="unclosed-flow"),
+    pytest.param(f"a: '{CANARY}\n", id="unclosed-quote"),
+])
+def test_messages_never_quote_the_file(text):
+    with pytest.raises(ManifestError) as info:
+        parse(text)
+    message = str(info.value)
+    assert CANARY not in message and "4448.8" not in message and "'yes'" not in message
+    assert info.value.line is not None  # the position is the pointer instead
+
+
+def test_fixed_parser_phrases_are_kept():
+    with pytest.raises(ManifestError) as info:
+        parse("a: b: c\n")
+    assert str(info.value) == "line 1, column 5: YAML syntax error: mapping values are not allowed here"
+
+
+# PyYAML's context phrases ("while scanning a simple key") are fixed text, and some of its
+# problem phrases quote only fixed tokens (':' or '<stream end>'). Those are kept, with the
+# position of the context. A problem phrase that quotes a character of the file is dropped.
+@pytest.mark.parametrize("text, message", [
+    pytest.param(f'a: 1\nb "{CANARY}"\nc: 2\n',
+                 "line 3, column 1: YAML syntax error: could not find expected ':' "
+                 "(while scanning a simple key at line 2, column 1)", id="missing-colon"),
+    pytest.param(f"a: [1, {CANARY}\n",
+                 "line 2, column 1: YAML syntax error: expected ',' or ']', but got '<stream end>' "
+                 "(while parsing a flow sequence at line 1, column 4)", id="unclosed-flow-sequence"),
+    pytest.param(f"a: @{CANARY}\n",
+                 "line 1, column 4: YAML syntax error (while scanning for the next token)", id="file-character"),
+])
+def test_syntax_errors_keep_pyyaml_fixed_wording_and_positions(text, message):
+    with pytest.raises(ManifestError) as info:
+        parse(text)
+    assert str(info.value) == message
+
+
 def test_size_limit():
     with pytest.raises(ManifestError, match="limit"):
         load(b"a: 1\n#" + b"x" * MAX_BYTES)
@@ -108,6 +155,22 @@ def test_invalid_utf8():
         load(b'a: "\xff"\n')
 
 
-def test_non_printable_characters():
-    with pytest.raises(ManifestError, match="could not be read"):
-        parse('a: "\x07"\n')
+@pytest.mark.parametrize("text, where", [
+    pytest.param('a: 1\nb: "x\x07"\n', "line 2, column 6", id="lf"),
+    pytest.param('a: 1\r\nb: "\x07"\n', "line 2, column 5", id="crlf"),
+    pytest.param('a: 1\rb: "\x07"\n', "line 2, column 5", id="cr"),  # PyYAML counts a lone CR as a line break
+])
+def test_non_printable_characters_are_located(text, where):
+    with pytest.raises(ManifestError) as info:
+        parse(text)
+    assert str(info.value) == f"{where}: YAML could not be read (unsupported or non-printable characters)"
+
+
+@pytest.mark.parametrize("text", [
+    pytest.param('a: "\\UFFFFFFFF"\n', id="escape-out-of-range"),
+    pytest.param("%YAML " + "1" * 5000 + ".1\n---\na: 1\n", id="overlong-directive-number"),
+])
+def test_values_pyyaml_cannot_convert_are_rejected_not_crashes(text):
+    # PyYAML raises a plain ValueError for these; it must become a ManifestError (a finding).
+    with pytest.raises(ManifestError, match="YAML could not be read"):
+        parse(text)

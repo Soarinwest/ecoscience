@@ -45,10 +45,10 @@ class Outcome(StrEnum):
     NO_PACKAGES = "NO_PACKAGES"
 
 
-def safe_text(value: object, limit: int = 80) -> str:
-    """Short, printable rendering of untrusted text for diagnostics."""
+def safe_text(value: object, limit: int | None = 80) -> str:
+    """Printable rendering of untrusted text, truncated to `limit` characters unless it is None."""
     s = "".join(c if c.isprintable() else f"\\u{ord(c):04x}" for c in str(value))
-    return s if len(s) <= limit else s[: limit - 3] + "..."
+    return s if limit is None or len(s) <= limit else s[: limit - 3] + "..."
 
 
 def cap(items) -> tuple[str, ...]:
@@ -114,8 +114,12 @@ class CheckResult:
         }
 
 
-def decide(results: list[CheckResult], package_count: int) -> tuple[Outcome, int]:
-    """Overall outcome and exit code. Precedence: ERROR (3) > FAIL (1) > unresolved (4) > 0."""
+def decide(results: list[CheckResult], package_count: int, command: str) -> tuple[Outcome, int]:
+    """Overall outcome and exit code. Precedence: ERROR (3) > FAIL (1) > unresolved (4) > 0.
+
+    A readable registry with no packages is NO_PACKAGES: exit 0 for `list`, which listed
+    everything there is, and exit 4 for `validate-packages`, which validated nothing.
+    """
     mandatory = [r for r in results if r.requirement is Requirement.MANDATORY]
     if any(r.status is Status.ERROR for r in results):
         return Outcome.BLOCKED, EXIT_ERROR
@@ -124,7 +128,7 @@ def decide(results: list[CheckResult], package_count: int) -> tuple[Outcome, int
     if any(r.status in (Status.INCONCLUSIVE, Status.NOT_RUN) for r in mandatory):
         return Outcome.UNRESOLVED, EXIT_UNRESOLVED
     if package_count == 0:
-        return Outcome.NO_PACKAGES, EXIT_OK
+        return Outcome.NO_PACKAGES, EXIT_OK if command == "list" else EXIT_UNRESOLVED
     return Outcome.NO_BLOCKING_FINDINGS, EXIT_OK
 
 
@@ -135,7 +139,7 @@ class Report:
     results: list[CheckResult]
 
     def __post_init__(self):
-        self.outcome, self.exit_code = decide(self.results, len(self.packages))
+        self.outcome, self.exit_code = decide(self.results, len(self.packages), self.command)
 
     def to_dict(self) -> dict:
         return {

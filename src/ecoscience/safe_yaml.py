@@ -25,6 +25,12 @@ Plain (unquoted) scalar rules -- quoted and block scalars are always text:
 * everything else                -> str
 
 Rejecting is preferred to silently changing meaning.
+
+Error messages give the line and column wherever PyYAML reports a position, and describe
+the problem in fixed words. They never quote the file: no values, keys, tags or anchors.
+PyYAML's own wording is kept only where it is fixed text (_FIXED_PHRASE): its context
+phrases, such as "while scanning a simple key", and problem phrases that quote nothing
+but PyYAML's token names or YAML indicator characters, such as "could not find expected ':'".
 """
 
 from __future__ import annotations
@@ -33,8 +39,6 @@ import math
 import re
 
 import yaml
-
-from ecoscience.results import safe_text as _text
 
 MAX_BYTES = 256 * 1024
 MAX_DEPTH = 20
@@ -48,6 +52,10 @@ _NUMBERISH = re.compile(r"[-+]?\.?[0-9]|[-+]?\.(inf|nan)", re.IGNORECASE)
 _INT = re.compile(r"-?(0|[1-9][0-9]*)")
 _FLOAT = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?")
 _TRAILING_ZERO = re.compile(r"\.[0-9]*[0-9]0+(?=[eE]|$)")
+# PyYAML wording that repeats nothing from the file: letters, spaces and commas, PyYAML's
+# token names (<block end>, '<stream end>') and single quoted YAML indicators (':', ']').
+# A quoted file character other than an indicator, or a quoted tag or anchor, fails to match.
+_FIXED_PHRASE = re.compile(r"[A-Za-z](?:[A-Za-z ,]|<[a-z ]+>|'(?:<[a-z ]+>|[\[\]{}?:,-])')*")
 _NOKEY = object()
 
 
@@ -83,7 +91,7 @@ def _scalar(event):
         raise _err('empty value; write null, or "" for an empty string', event)
     if s in _YAML11_WORDS:
         raise _err(
-            f"ambiguous plain value '{_text(s)}' (YAML 1.1 reads it as a boolean or null); "
+            "ambiguous plain value (YAML 1.1 reads it as a boolean or null); "
             "write true, false or null, or quote it to keep it as text",
             event,
         )
@@ -94,15 +102,15 @@ def _scalar(event):
             if _FLOAT.fullmatch(s):
                 if _TRAILING_ZERO.search(s):
                     raise _err(
-                        f"plain value '{s}' would be read as the number {float(s)!r}, losing its "
-                        "written form; quote it if it is a version or identifier",
+                        "plain value would be read as a number, losing its written form (trailing "
+                        "zeros after the decimal point); quote it if it is a version or identifier",
                         event,
                     )
                 number = float(s)
                 if math.isfinite(number):
                     return number
         raise _err(
-            f"ambiguous plain value '{_text(s)}': it looks like a number, date or version but is "
+            "ambiguous plain value: it looks like a number, date or version but is "
             "not a plain JSON-style number; quote it to keep it as text",
             event,
         )
@@ -136,7 +144,7 @@ def _build(events):
                 raise _err("mapping keys must be strings; quote the key", event)
             if value in frame.key_lines:
                 first = frame.key_lines[value]
-                raise _err(f"duplicate key '{_text(value)}' (first defined on line {first})", event)
+                raise _err(f"duplicate key (first defined on line {first})", event)
             frame.key_lines[value] = event.start_mark.line + 1
             frame.key = value
         else:
@@ -161,7 +169,7 @@ def _build(events):
         if event.anchor is not None:
             raise _err("anchors (&name) are not allowed", event)
         if event.tag is not None:
-            raise _err(f"explicit tags ('{_text(event.tag)}') are not allowed", event)
+            raise _err("explicit tags are not allowed", event)
         if isinstance(event, yaml.ScalarEvent):
             attach(_scalar(event), event)
             continue
@@ -177,6 +185,43 @@ def _build(events):
     return root
 
 
+def _parse(text: str):
+    """PyYAML's events for `text`. PyYAML raises a plain ValueError for some malformed input
+    (an escape or a number out of range); that becomes a ManifestError. Errors raised by the
+    consumer (_build) do not pass through here."""
+    try:
+        yield from yaml.parse(text, Loader=yaml.SafeLoader)
+    except (ValueError, OverflowError):
+        raise ManifestError("YAML could not be read (an escape sequence or a number is out of range)") from None
+
+
+def _syntax_error(exc: yaml.MarkedYAMLError) -> ManifestError:
+    """Our own message: str(exc) would quote a snippet of the file, and PyYAML's problem text
+    can quote characters, tag handles or anchors. Keep only its fixed wording."""
+    message = "YAML syntax error"
+    if exc.problem and _FIXED_PHRASE.fullmatch(exc.problem):
+        message += f": {exc.problem}"
+    mark = exc.problem_mark or exc.context_mark
+    if exc.context and _FIXED_PHRASE.fullmatch(exc.context):
+        where = exc.context_mark
+        at = f" at line {where.line + 1}, column {where.column + 1}" if where is not None and where is not mark else ""
+        message += f" ({exc.context}{at})"
+    if mark is None:
+        return ManifestError(message)
+    return ManifestError(message, mark.line + 1, mark.column + 1)
+
+
+def _position(text: str, index: int) -> tuple[int, int]:
+    """1-based line and column of text[index], counting line breaks as yaml.reader.Reader does."""
+    line = column = 0
+    for i, ch in enumerate(text[:index]):
+        if ch in "\n\x85\u2028\u2029" or (ch == "\r" and text[i + 1:i + 2] != "\n"):
+            line, column = line + 1, 0
+        elif ch != "\ufeff":
+            column += 1
+    return line + 1, column + 1
+
+
 def load(data: bytes):
     """Parse manifest bytes under the restricted subset, or raise ManifestError."""
     if len(data) > MAX_BYTES:
@@ -186,13 +231,10 @@ def load(data: bytes):
     except UnicodeDecodeError as exc:
         raise ManifestError(f"not valid UTF-8 (byte offset {exc.start})") from None
     try:
-        return _build(yaml.parse(text, Loader=yaml.SafeLoader))
+        return _build(_parse(text))
     except yaml.MarkedYAMLError as exc:
-        # Build our own message: str(exc) would quote a snippet of the file.
-        mark = exc.problem_mark or exc.context_mark
-        problem = exc.problem or exc.context or "malformed YAML"
-        if mark is None:
-            raise ManifestError(f"YAML syntax error: {problem}") from None
-        raise ManifestError(f"YAML syntax error: {problem}", mark.line + 1, mark.column + 1) from None
-    except yaml.YAMLError:
-        raise ManifestError("YAML could not be read (unsupported or non-printable characters)") from None
+        raise _syntax_error(exc) from None
+    except yaml.YAMLError as exc:  # yaml.reader.ReaderError: a character PyYAML does not accept
+        index = getattr(exc, "position", None)
+        line, column = _position(text, index) if isinstance(index, int) else (None, None)
+        raise ManifestError("YAML could not be read (unsupported or non-printable characters)", line, column) from None

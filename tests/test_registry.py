@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -84,10 +85,11 @@ def test_invalid_mixed_registry(find):
     dup = find(report, "package.unique-id", "dup-a")
     assert dup.evidence == ("dup-a/method.yaml (version 0.1.0)", "dup-b/method.yaml (version 0.2.0)")
     assert find(report, "package.manifest-load", "yaml-error").evidence == (
-        "yaml-error/method.yaml: line 7, column 1: duplicate key 'id' (first defined on line 3)",)
+        "yaml-error/method.yaml: line 7, column 1: duplicate key (first defined on line 3)",)
     schema = evidence(find(report, "package.manifest-schema", "schema-error"))
     assert "(top level): 'title' is a required property" in schema
-    assert "(top level): unknown field(s): titel" in schema
+    assert "(top level): 1 unknown field(s), not repeated here; allowed: schema_version, id, version, title, review_state, documents, related_methods, checks, reviews" in schema
+    assert "titel" not in schema
     assert "version: does not match the required format" in schema
     assert find(report, "package.manifest-schema", "schema-error").subject.method_id is None
     assert "'..' segment" in evidence(find(report, "package.paths", "bad-path"))
@@ -127,10 +129,12 @@ def test_output_is_deterministic_and_location_independent(tmp_path, monkeypatch)
 
 def test_empty_root_is_not_presented_as_validated(root):
     (root / "README.txt").write_text("not a package\n")
-    report = validate_registry(root)
-    assert (report.outcome, report.exit_code) == (Outcome.NO_PACKAGES, 0)
+    report = validate_registry(root)  # validate-packages
+    assert (report.outcome, report.exit_code) == (Outcome.NO_PACKAGES, 4)  # nothing was validated
     assert report.packages == []
-    assert statuses(report) == {(".", "registry.discovery"): PASS}
+    assert statuses(report) == {(".", "registry.discovery"): PASS}  # no finding is manufactured
+    listing = validate_registry(root, "list")
+    assert (listing.outcome, listing.exit_code) == (Outcome.NO_PACKAGES, 0)
 
 
 def test_unreadable_directory_is_unresolved(root, make_pkg, manifest, monkeypatch):
@@ -147,7 +151,7 @@ def test_unreadable_directory_is_unresolved(root, make_pkg, manifest, monkeypatc
     report = validate_registry(root)
     disc = report.results[0]
     assert (disc.check_id, disc.status) == ("registry.discovery", Status.INCONCLUSIVE)
-    assert disc.evidence == ("unreadable directory, not examined: locked",)
+    assert disc.evidence == ("could not be read, not examined: locked",)
     assert (report.outcome, report.exit_code) == (Outcome.UNRESOLVED, 4)
 
 
@@ -177,6 +181,36 @@ def test_manifest_that_is_a_directory(root, find):
     report = validate_registry(root)
     assert find(report, "package.manifest-load", "pkg").status is FAIL
     assert report.exit_code == 1
+
+
+def fifo_at(monkeypatch, suffix):
+    """Make os.lstat describe paths ending in `suffix` as a FIFO (named pipe). Opening a real
+    FIFO blocks until a writer appears, so the registry must never open one."""
+    real = os.lstat
+
+    def fake(path, *args, **kwargs):
+        st = real(path, *args, **kwargs)
+        if not os.fspath(path).replace("\\", "/").endswith(suffix):
+            return st
+        fields = [stat.S_IFIFO | 0o644, *st[1:10]]
+        return os.stat_result(fields, {k: getattr(st, k) for k in ("st_file_attributes", "st_reparse_tag")
+                                       if hasattr(st, k)})
+
+    monkeypatch.setattr(os, "lstat", fake)
+
+
+def test_manifest_that_is_a_fifo_is_not_read(root, make_pkg, manifest, find, monkeypatch):
+    make_pkg("pkg", manifest())
+    fifo_at(monkeypatch, "pkg/method.yaml")
+    load = find(validate_registry(root), "package.manifest-load", "pkg")
+    assert (load.status, load.rationale) == (FAIL, "The manifest is not a regular file.")
+
+
+def test_referenced_fifo_is_not_a_regular_file(root, make_pkg, manifest, find, monkeypatch):
+    make_pkg("pkg", manifest(extra='documents:\n  methodology: "m.md"\n'), files=["m.md"])
+    fifo_at(monkeypatch, "pkg/m.md")
+    paths = find(validate_registry(root), "package.paths", "pkg")
+    assert (paths.status, paths.evidence) == (FAIL, ("documents/methodology: is not a regular file",))
 
 
 def test_linked_directory_is_not_followed(root, tmp_path, make_pkg, manifest, links, find):
@@ -246,10 +280,12 @@ REVIEW = ('reviews:\n  - kind: "technical"\n    reviewer: "synthetic test review
 SCHEMA_CASES = [
     pytest.param(text_with(id=None), "(top level): 'id' is a required property", id="missing-id"),
     pytest.param(text_with(schema_version=None), "'schema_version' is a required property", id="missing-schema-version"),
-    pytest.param(text_with(extra='titel: "x"\n'), "(top level): unknown field(s): titel", id="unknown-field"),
+    pytest.param(text_with(extra='titel: "x"\n'), "(top level): 1 unknown field(s), not repeated here; allowed: schema_version, id,",
+                 id="unknown-field"),
     pytest.param(text_with(extra='checks:\n  - id: "fixture.c"\n    requirement: "mandatory"\n    severity: "high"\n'),
-                 "checks/0: unknown field(s): severity", id="unknown-nested-field"),
-    pytest.param(text_with(extra='documents:\n  tutorial: "t.md"\n'), "documents: unknown field(s): tutorial", id="unknown-document-role"),
+                 "checks/0: 1 unknown field(s), not repeated here; allowed: id, requirement", id="unknown-nested-field"),
+    pytest.param(text_with(extra='documents:\n  tutorial: "t.md"\n  extra: "e.md"\n'),
+                 "documents: 2 unknown field(s), not repeated here; allowed: methodology, assumptions", id="unknown-document-role"),
     pytest.param(text_with(schema_version="schema_version: 2"), "schema_version: must be 1", id="unsupported-schema-version"),
     pytest.param(text_with(schema_version='schema_version: "1"'), "schema_version: expected integer but found string", id="schema-version-string"),
     pytest.param(text_with(schema_version="schema_version: true"), "schema_version: expected integer but found boolean", id="schema-version-boolean"),
@@ -289,10 +325,12 @@ def test_schema_violations(root, make_pkg, find, text, fragment):
 
 
 @pytest.mark.parametrize("text, fragment", [
-    (text_with(version="version: 1.10"), "would be read as the number 1.1"),
+    (text_with(version="version: 1.10"), "would be read as a number"),
     (text_with(schema_version="schema_version: 01"), "quote it"),
     (text_with(review_state="review_state: yes"), "YAML 1.1"),
-    (text_with(extra='id: "fixture.test"\n'), "duplicate key 'id'"),
+    (text_with(extra='id: "fixture.test"\n'), "duplicate key (first defined on line 2)"),
+    # PyYAML raises a plain ValueError here; it is a malformed manifest, not an ecoscience defect.
+    (text_with(title='title: "\\UFFFFFFFF"'), "YAML could not be read"),
 ])
 def test_yaml_pitfalls_fail_at_load(root, make_pkg, find, text, fragment):
     make_pkg("pkg", text)
@@ -336,6 +374,85 @@ def test_reference_problems(root, make_pkg, manifest, find):
     )
 
 
+# A package that could not be read may declare any ID, so an ID that no readable package
+# declares is unresolved (INCONCLUSIVE, exit 4), and uniqueness is not confirmed.
+
+def test_reference_to_a_package_that_could_not_be_read_is_unresolved(root, make_pkg, manifest, find, unreadable):
+    make_pkg("a", manifest(id="fixture.a", extra='related_methods: ["fixture.b"]\n'))
+    b = make_pkg("b", manifest(id="fixture.b"))
+    with unreadable(b / "method.yaml"):
+        report = validate_registry(root)
+    assert find(report, "package.manifest-load", "b").status is Status.INCONCLUSIVE
+    refs = find(report, "package.references", "a")
+    assert (refs.status, refs.evidence) == (
+        Status.INCONCLUSIVE, ("related_methods: no schema-valid package has ID 'fixture.b', and some packages "
+                              "could not be read",))
+    assert find(report, "package.unique-id", "a").status is Status.INCONCLUSIVE  # b might declare fixture.a
+    assert (report.outcome, report.exit_code) == (Outcome.UNRESOLVED, 4)
+
+
+def test_reference_with_one_readable_holder_is_not_confirmed(root, make_pkg, manifest, find, unreadable):
+    make_pkg("a", manifest(id="fixture.a", extra='related_methods: ["fixture.b"]\n'))
+    make_pkg("b", manifest(id="fixture.b"))
+    c = make_pkg("c", manifest(id="fixture.c"))
+    with unreadable(c / "method.yaml"):  # c might also declare fixture.b
+        refs = find(validate_registry(root), "package.references", "a")
+    assert (refs.status, refs.evidence) == (
+        Status.INCONCLUSIVE, ("related_methods: one schema-valid package has ID 'fixture.b', but some packages "
+                              "could not be read",))
+
+
+def test_duplicates_among_readable_packages_stay_failures(root, make_pkg, manifest, find, unreadable):
+    make_pkg("b1", manifest(id="fixture.b"))
+    make_pkg("b2", manifest(id="fixture.b"))
+    make_pkg("user", manifest(id="fixture.user", extra='related_methods: ["fixture.b"]\n'))
+    c = make_pkg("c", manifest(id="fixture.c"))
+    with unreadable(c / "method.yaml"):
+        report = validate_registry(root)
+    assert find(report, "package.unique-id", "b1").status is FAIL
+    assert find(report, "package.unique-id", "b2").status is FAIL
+    refs = find(report, "package.references", "user")
+    assert (refs.status, refs.evidence) == (FAIL, ("related_methods: 'fixture.b' is ambiguous; 2 packages declare it",))
+    assert report.exit_code == 1
+
+
+def test_package_whose_schema_check_crashed_counts_as_unread(root, make_pkg, manifest, find, monkeypatch):
+    make_pkg("a", manifest(id="fixture.a", extra='related_methods: ["fixture.b"]\n'))
+    make_pkg("b", manifest(id="fixture.b"))
+    real = registry._check_schema
+    monkeypatch.setattr(registry, "_check_schema", lambda pkg: 1 / 0 if pkg.rel == "b" else real(pkg))
+    report = validate_registry(root)
+    assert find(report, "package.manifest-schema", "b").status is Status.ERROR
+    assert find(report, "package.references", "a").status is Status.INCONCLUSIVE
+    assert find(report, "package.unique-id", "a").status is Status.INCONCLUSIVE
+    assert report.exit_code == 3
+
+
+def test_unreadable_directory_leaves_references_and_uniqueness_unresolved(root, make_pkg, manifest, find, monkeypatch):
+    make_pkg("a", manifest(id="fixture.a", extra='related_methods: ["fixture.b"]\n'))
+    make_pkg("locked/b", manifest(id="fixture.b"))
+    deny(monkeypatch, "/locked", PermissionError(13, "denied"), "scandir")
+    report = validate_registry(root)
+    assert statuses(report) == {
+        (".", "registry.discovery"): Status.INCONCLUSIVE,
+        ("a", "package.manifest-load"): PASS, ("a", "package.manifest-schema"): PASS,
+        ("a", "package.unique-id"): Status.INCONCLUSIVE, ("a", "package.paths"): NA,
+        ("a", "package.references"): Status.INCONCLUSIVE, ("a", "package.review-state"): NA,
+    }
+    assert report.exit_code == 4
+
+
+def test_real_reference_failure_outranks_an_unresolved_one(root, make_pkg, manifest, find, unreadable):
+    make_pkg("a", manifest(id="fixture.a", extra='related_methods: ["fixture.b", "fixture.a"]\n'))
+    b = make_pkg("b", manifest(id="fixture.b"))
+    with unreadable(b / "method.yaml"):
+        refs = find(validate_registry(root), "package.references", "a")
+    assert refs.status is FAIL
+    assert refs.evidence == (  # in the manifest's order
+        "related_methods: no schema-valid package has ID 'fixture.b', and some packages could not be read",
+        "related_methods: 'fixture.a' refers to this package itself")
+
+
 def test_registered_check_reference_resolves(root, make_pkg, manifest, find, monkeypatch):
     monkeypatch.setattr(registry, "METHOD_CHECK_IDS", frozenset({"fixture.registered-check"}))
     make_pkg("pkg", manifest(extra='checks:\n  - id: "fixture.registered-check"\n    requirement: "advisory"\n'))
@@ -373,7 +490,7 @@ PATH_CASES = [
     ("m?.md", "reserved on Windows"),
     ("missing.md", "does not exist"),
     ("docs", "is not a regular file"),
-    ("methodology.md/x", "not a readable directory"),
+    ("methodology.md/x", "passes through something that is not a directory"),
     ("Methodology.md", "letter case"),
 ]
 
@@ -387,6 +504,7 @@ def test_unsafe_or_missing_paths(root, make_pkg, manifest, find, path, fragment)
     assert paths.status is FAIL
     assert paths.evidence[0].startswith("documents/methodology: ")
     assert fragment in paths.evidence[0]
+    assert path not in paths.evidence[0]  # the manifest's value is not repeated; the field name locates it
     assert report.exit_code == 1
 
 
@@ -434,8 +552,23 @@ def test_review_state(root, make_pkg, manifest, find, state, reviews, expected, 
     result = find(validate_registry(root), "package.review-state", "pkg")
     assert result.status is expected
     assert fragment in evidence(result)
+    assert "synthetic test reviewer" not in evidence(result)  # reviewer names are not repeated
     # A passing review claim is never self-certifying: a person must confirm it.
     assert result.requires_human_review is (expected is PASS)
+
+
+@pytest.mark.parametrize("reviews, expected, located", [
+    (review("technical", "0.1.0") + review("scientific", "0.1.0"), PASS,
+     ("reviews/1: scientific review of 0.1.0 dated 2026-01-15",)),
+    (review("technical", "0.1.0") + review("scientific", "0.0.9"), FAIL,
+     ("reviews/1: scientific review recorded for version 0.0.9, not 0.1.0",)),
+], ids=["pass", "fail"])
+def test_review_records_are_located_by_their_position_in_the_list(root, make_pkg, manifest, find, reviews, expected,
+                                                                   located):
+    # The index counts every record, so the person confirming a review is sent to the right one.
+    make_pkg("pkg", manifest(review_state="SCIENTIFICALLY_REVIEWED", extra=f"reviews:\n{reviews}"), files=["review.md"])
+    result = find(validate_registry(root), "package.review-state", "pkg")
+    assert (result.status, result.evidence) == (expected, located)
 
 
 def test_review_evidence_file_must_exist(root, make_pkg, manifest, find):
@@ -444,7 +577,175 @@ def test_review_evidence_file_must_exist(root, make_pkg, manifest, find):
     report = validate_registry(root)
     paths = find(report, "package.paths", "pkg")
     assert paths.status is FAIL
-    assert paths.evidence == ("reviews/0/evidence: 'missing.md' does not exist",)
+    assert paths.evidence == ("reviews/0/evidence: does not exist",)
+
+
+# --- missing paths versus access failures (decision 3) -------------------------
+
+NOT_READY = OSError(0, "device not ready", None, 21)  # Windows ERROR_NOT_READY; pathlib called it "missing"
+
+
+def deny(monkeypatch, suffix, error, *names):
+    """Make os.<name>(path) raise `error` for paths ending in `suffix` (POSIX separators)."""
+    for name in names:
+        real = getattr(os, name)
+
+        def fake(path, *args, _real=real, **kwargs):
+            if os.fspath(path).replace("\\", "/").endswith(suffix):
+                raise error
+            return _real(path, *args, **kwargs)
+
+        monkeypatch.setattr(os, name, fake)
+
+
+def after_discovery(monkeypatch, action):
+    """Run `action()` once discovery has finished, as if the filesystem changed during the run."""
+    real = registry._discover
+
+    def discover(root):
+        found = real(root)
+        action()
+        return found
+
+    monkeypatch.setattr(registry, "_discover", discover)
+
+
+# A path is missing only when a listing of its directory lacks its name. Once listed, any
+# error from inspecting it is an access failure: FileNotFoundError, for example, also comes
+# from a path too long for the Windows API, or from a network share that dropped out.
+LISTED_BUT_UNREADABLE = [PermissionError(13, "denied"), NOT_READY, FileNotFoundError(2, "not found"),
+                         NotADirectoryError(20, "not a directory")]
+LISTED_IDS = ["permission", "windows-not-ready", "not-found", "not-a-directory"]
+
+
+@pytest.mark.parametrize("error", LISTED_BUT_UNREADABLE, ids=LISTED_IDS)
+def test_manifest_whose_status_cannot_be_read(root, make_pkg, manifest, find, monkeypatch, error):
+    make_pkg("pkg", manifest())
+    after_discovery(monkeypatch, lambda: deny(monkeypatch, "pkg/method.yaml", error, "lstat", "stat"))
+    report = validate_registry(root)
+    assert find(report, "registry.discovery", ".").status is PASS
+    load = find(report, "package.manifest-load", "pkg")
+    assert (load.status, load.evidence) == (Status.INCONCLUSIVE, (f"pkg/method.yaml: {type(error).__name__}",))
+    assert all(find(report, c, "pkg").status is NOT_RUN for c in PACKAGE_CHECKS[1:])
+    assert (report.outcome, report.exit_code) == (Outcome.UNRESOLVED, 4)
+
+
+def test_manifest_removed_during_validation_is_unresolved(root, make_pkg, manifest, find, monkeypatch):
+    pkg = make_pkg("pkg", manifest())
+    after_discovery(monkeypatch, (pkg / "method.yaml").unlink)  # a real removal, after discovery listed it
+    report = validate_registry(root)
+    load = find(report, "package.manifest-load", "pkg")
+    assert (load.status, load.evidence) == (Status.INCONCLUSIVE, ("pkg/method.yaml: FileNotFoundError",))
+    assert (report.outcome, report.exit_code) == (Outcome.UNRESOLVED, 4)
+
+
+def test_unreadable_manifest_is_unresolved(root, make_pkg, manifest, find, unreadable):
+    pkg = make_pkg("pkg", manifest())
+    with unreadable(pkg / "method.yaml"):  # a real access failure, not a mock
+        report = validate_registry(root)
+    load = find(report, "package.manifest-load", "pkg")
+    assert load.status is Status.INCONCLUSIVE
+    assert load.evidence == ("pkg/method.yaml: PermissionError",)
+    assert (report.outcome, report.exit_code) == (Outcome.UNRESOLVED, 4)
+
+
+@pytest.mark.parametrize("error", LISTED_BUT_UNREADABLE, ids=LISTED_IDS)
+def test_unlistable_directory_on_a_referenced_path_is_unresolved(root, make_pkg, manifest, find, monkeypatch, error):
+    make_pkg("pkg", manifest(extra='documents:\n  methodology: "docs/m.md"\n'), files=["docs/m.md"])
+    deny(monkeypatch, "pkg/docs", error, "listdir")  # docs was listed in pkg, then cannot be listed itself
+    report = validate_registry(root)
+    paths = find(report, "package.paths", "pkg")
+    assert paths.status is Status.INCONCLUSIVE
+    assert paths.evidence == (
+        f"documents/methodology: could not be checked ({type(error).__name__})",)
+    assert (report.outcome, report.exit_code) == (Outcome.UNRESOLVED, 4)
+
+
+def test_referenced_file_that_cannot_be_resolved_is_unresolved(root, make_pkg, manifest, find, monkeypatch):
+    make_pkg("pkg", manifest(extra='documents:\n  methodology: "m.md"\n'), files=["m.md"])
+    real_resolve = Path.resolve
+
+    def resolve(self, strict=False):
+        if self.name == "m.md":
+            raise FileNotFoundError(2, "not found")
+        return real_resolve(self, strict=strict)
+
+    monkeypatch.setattr(Path, "resolve", resolve)
+    paths = find(validate_registry(root), "package.paths", "pkg")
+    assert (paths.status, paths.evidence) == (
+        Status.INCONCLUSIVE, ("documents/methodology: could not be checked (FileNotFoundError)",))
+
+
+@pytest.mark.parametrize("error", LISTED_BUT_UNREADABLE, ids=LISTED_IDS)
+def test_referenced_file_whose_status_cannot_be_read_is_unresolved(root, make_pkg, manifest, find, monkeypatch, error):
+    make_pkg("pkg", manifest(extra='documents:\n  methodology: "m.md"\n'), files=["m.md"])
+    after_discovery(monkeypatch, lambda: deny(monkeypatch, "pkg/m.md", error, "lstat", "stat"))
+    report = validate_registry(root)
+    assert find(report, "registry.discovery", ".").status is PASS
+    paths = find(report, "package.paths", "pkg")
+    assert paths.status is Status.INCONCLUSIVE
+    assert paths.evidence == (f"documents/methodology: could not be checked ({type(error).__name__})",)
+    assert (report.outcome, report.exit_code) == (Outcome.UNRESOLVED, 4)
+
+
+def test_referenced_file_removed_during_validation_is_unresolved(root, make_pkg, manifest, find, monkeypatch):
+    pkg = make_pkg("pkg", manifest(extra='documents:\n  methodology: "m.md"\n'), files=["m.md"])
+    real_listdir = os.listdir
+
+    def listdir_then_remove(path):  # the file disappears between the listing and the inspection
+        names = real_listdir(path)
+        if Path(path).name == "pkg":
+            (pkg / "m.md").unlink(missing_ok=True)
+        return names
+
+    after_discovery(monkeypatch, lambda: monkeypatch.setattr(os, "listdir", listdir_then_remove))
+    paths = find(validate_registry(root), "package.paths", "pkg")
+    assert (paths.status, paths.evidence) == (
+        Status.INCONCLUSIVE, ("documents/methodology: could not be checked (FileNotFoundError)",))
+
+
+def test_missing_document_outranks_an_unreadable_one(root, make_pkg, manifest, find, monkeypatch):
+    make_pkg("pkg", manifest(extra='documents:\n  methodology: "docs/m.md"\n  assumptions: "absent.md"\n'),
+             files=["docs/m.md"])
+    deny(monkeypatch, "pkg/docs", PermissionError(13, "denied"), "listdir")
+    report = validate_registry(root)
+    paths = find(report, "package.paths", "pkg")
+    assert paths.status is FAIL
+    assert paths.evidence == (
+        "documents/assumptions: does not exist",
+        "documents/methodology: could not be checked (PermissionError)",
+    )
+    assert report.exit_code == 1
+
+
+@pytest.mark.parametrize("error", [PermissionError(13, "denied"), FileNotFoundError(2, "not found")],
+                         ids=["permission", "listed-then-not-found"])
+def test_entry_whose_type_cannot_be_read_is_unresolved(root, make_pkg, manifest, monkeypatch, error):
+    # Listed by scandir, so it was there: it is reported as not examined, never as absent.
+    make_pkg("ok", manifest())
+    (root / "mystery").mkdir()
+    deny(monkeypatch, "/mystery", error, "lstat")
+    report = validate_registry(root)
+    disc = report.results[0]
+    assert (disc.check_id, disc.status) == ("registry.discovery", Status.INCONCLUSIVE)
+    assert disc.evidence == ("could not be read, not examined: mystery",)
+    assert (report.outcome, report.exit_code) == (Outcome.UNRESOLVED, 4)
+
+
+@pytest.mark.parametrize("command", ["validate-packages", "list"])
+def test_root_that_cannot_be_resolved_is_unresolved(root, monkeypatch, command):
+    real_resolve = Path.resolve
+
+    def resolve(self, strict=False):
+        if self == root:
+            raise PermissionError(13, "denied")
+        return real_resolve(self, strict=strict)
+
+    monkeypatch.setattr(Path, "resolve", resolve)
+    report = validate_registry(root, command)
+    assert statuses(report) == {(".", "registry.discovery"): Status.INCONCLUSIVE}
+    assert report.results[0].evidence == ("could not be read, not examined: .",)
+    assert (report.outcome, report.exit_code) == (Outcome.UNRESOLVED, 4)
 
 
 # --- check execution errors --------------------------------------------------
@@ -458,7 +759,7 @@ def test_crashing_check_becomes_error_not_pass(root, make_pkg, manifest, find, m
     report = validate_registry(root)
     result = find(report, "package.paths", "pkg")
     assert result.status is Status.ERROR
-    assert result.evidence == ("RuntimeError: boom",)
+    assert result.evidence == ("RuntimeError (message not shown)",)  # an exception message can carry input
     assert find(report, "package.references", "pkg").status is NA  # other checks still ran
     assert (report.outcome, report.exit_code) == (Outcome.BLOCKED, 3)
 

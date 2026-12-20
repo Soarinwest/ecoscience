@@ -56,7 +56,7 @@ Validate the same packages and request machine-readable results.
 .\.venv\Scripts\python.exe -m ecoscience validate-packages --root tests\fixtures\registries\valid --format json
 ```
 
-The expected outcome is `NO_BLOCKING_FINDINGS` with exit code 0. This means the packages satisfied the structural checks that ran. Scientific review is a separate process.
+The expected outcome is `NO_BLOCKING_FINDINGS` with exit code `0`. This means the packages satisfied the structural checks that ran. Scientific review is a separate process.
 
 Now try a registry containing deliberately flawed packages.
 
@@ -64,7 +64,13 @@ Now try a registry containing deliberately flawed packages.
 .\.venv\Scripts\ecoscience.exe validate-packages --root tests\fixtures\registries\invalid-mixed
 ```
 
-Expect `BLOCKED` and exit code 1. Look for duplicate method IDs and schema errors. The command should also report the package that passed, so you can distinguish individual findings from the overall outcome.
+Expect `BLOCKED` and exit code `1`. The text report summarizes checks and highlights problems or items requiring human review. To see every package, including the passing package named `good`, run the following command.
+
+```powershell
+.\.venv\Scripts\ecoscience.exe list --root tests\fixtures\registries\invalid-mixed
+```
+
+The row for `good` reads `no blocking findings`. `list` still exits `1` for this registry, because other packages in it have blocking findings.
 
 > [!TIP]
 > Keep `--root` in these examples. The default is a `methods` directory in the current working directory. The repository has no such directory yet.
@@ -124,7 +130,7 @@ The registry reads `method.yaml` manifests from disk. It checks package structur
 | `registry.discovery` | Directory access, links, nested packages, and misnamed manifests |
 | `package.manifest-load` | Regular file, size limit, and restricted YAML syntax |
 | `package.manifest-schema` | Conformance with the [method schema](src/ecoscience/schemas/method.schema.json) |
-| `package.unique-id` | One active package per method ID in a registry, across all versions |
+| `package.unique-id` | Each method ID may occur in only one package within a registry root, regardless of version. |
 | `package.paths` | Referenced files exist within the package and satisfy path rules |
 | `package.references` | Related methods resolve uniquely and referenced checks are registered |
 | `package.review-state` | Technical and scientific review claims include a record for the declared version |
@@ -165,13 +171,13 @@ Both commands support `--format text` and `--format json`. Text is the default. 
 
 | Exit code | Current CLI behavior |
 | ---: | --- |
-| 0 | No blocking findings, or an empty registry with outcome `NO_PACKAGES` |
-| 1 | A mandatory requirement failed |
-| 2 | Invocation error, such as a missing registry root |
-| 3 | A check or internal operation failed to execute correctly |
-| 4 | A mandatory requirement remains unresolved, for example an unreadable directory during discovery |
+| 0 | No blocking findings. For `list`, also a registry root that contains no packages (outcome `NO_PACKAGES`) |
+| 1 | A mandatory requirement failed, for example a missing referenced document |
+| 2 | Invocation error: bad arguments, or a `--root` that does not exist, is not a directory, or is not a valid path. Nothing is written to standard output |
+| 3 | A check or internal operation failed to execute correctly, or the report could not be produced or written. Do not use any partial output |
+| 4 | A mandatory requirement remains unresolved, for example a directory or file that could not be read. For `validate-packages`, also a registry root that contains no packages (outcome `NO_PACKAGES`), because nothing was validated |
 
-For a valid invocation, precedence is `3 > 1 > 4 > 0`. **Check the outcome as well as the exit code.** An empty registry currently returns 0 even though nothing was validated. Some filesystem errors also have known reporting limitations. See [project state](docs/STATE.md) and the [result status decision](docs/decisions/0003-result-statuses.md).
+For a valid invocation, precedence is `3 > 1 > 4 > 0`. **Check the outcome as well as the exit code.** Exit code `4` with outcome `NO_PACKAGES` means the registry root was readable but held no packages. Exit code `4` with outcome `UNRESOLVED` means that something could not be checked. Inside the registry root, a path that does not exist is a finding (`FAIL`). If a directory cannot be listed, a path cannot be inspected, or the manifest cannot be opened, the check is `INCONCLUSIVE`, unless the same check also found a violation; then it is `FAIL` and lists both. Referenced documents are checked for existence only and never opened, so a document that exists but cannot be read still passes. On Windows, a `--root` whose path is too long for the Windows API, or that is on a network share that dropped out, is reported as not existing (exit 2), not as unreadable (exit 4). See the [result status decision](docs/decisions/0003-result-statuses.md) and [project state](docs/STATE.md).
 
 ### Running the tests
 
@@ -199,7 +205,7 @@ A useful first contribution is a small synthetic example of a mistake you have e
 
 Developers can test whether the software implements a documented rule. Domain reviewers can assess whether the rule applies to the stated protocol and whether the interpretation follows from the evidence. Both reviews should identify the version examined.
 
-**Protect research data.** Use synthetic examples in public discussions. Keep restricted plot locations, credentials, and unpublished records in authorized environments. Diagnostics may include fragments of input or command arguments. Review output before sharing it with collaborators or external AI services.
+**Protect research data.** Use synthetic examples in public discussions. Keep restricted plot locations, credentials, and unpublished records in authorized environments. Reports deliberately show paths relative to the registry root and, from schema-valid manifests, method IDs, versions, titles, review states, related-method and check IDs, and the position, kind, version, and date of review records. Apart from these, diagnostics locate problems by field name, line, and column instead of quoting the manifest, and they do not repeat command-line values or exception messages. This limits what output repeats, but it does not make output confidential: directory and file names still appear. Review output before sharing it with collaborators or external AI services. See the [manifest format decision](docs/decisions/0002-manifest-format.md) for the full list.
 
 ## License
 

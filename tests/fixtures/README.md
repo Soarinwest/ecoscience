@@ -11,8 +11,17 @@ exercise structural checks, and is labelled as such.
   specific defects. Expected outcome: `BLOCKED`, exit 1. The expected
   findings are written out by hand in `tests/test_registry.py`.
 - `registries/code-marker/`: a valid package containing Python files that
-  would create a marker file if anything executed them. The tests copy it to
-  a temporary directory and assert that no marker appears.
+  would create a marker file if anything imported or ran them. Two steps in
+  `tests/test_registry.py` use it:
+  - **Non-execution test.** The test copies the package to a temporary
+    directory and validates that copy. It asserts that no marker appears and
+    that nothing from the copy was imported.
+  - **Positive control.** The same test makes a second copy and runs that
+    copy's `implementations/run_me.py` directly (`python -I`). It asserts that
+    the marker does appear, which shows that the marker mechanism works.
+
+  The registry never runs either file. Neither step executes
+  `implementations/__init__.py`.
 
 Most negative cases (paths, YAML pitfalls, links and junctions) are built in
 temporary directories by the tests themselves. That keeps each input next to

@@ -1,3 +1,4 @@
+import contextlib
 import os
 import socket
 
@@ -98,3 +99,33 @@ def links():
         junction = staticmethod(junction_or_skip)
 
     return Links
+
+
+@pytest.fixture
+def unreadable():
+    """unreadable(path): a context in which the existing file `path` cannot be opened for
+    reading. A real access failure, not a mock: an exclusive handle on Windows, mode 000
+    elsewhere (skipped for the superuser, who can read anything)."""
+
+    @contextlib.contextmanager
+    def deny(path):
+        if os.name == "nt":
+            import _winapi
+
+            handle = _winapi.CreateFile(str(path), _winapi.GENERIC_READ, 0, _winapi.NULL,
+                                        _winapi.OPEN_EXISTING, 0, _winapi.NULL)
+            try:
+                yield
+            finally:
+                _winapi.CloseHandle(handle)
+        else:
+            if os.geteuid() == 0:
+                pytest.skip("the superuser can read any file")
+            mode = path.stat().st_mode
+            path.chmod(0)
+            try:
+                yield
+            finally:
+                path.chmod(mode)
+
+    return deny

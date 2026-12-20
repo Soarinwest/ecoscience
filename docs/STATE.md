@@ -1,14 +1,14 @@
 # Project state
 
 A lightweight record of where the project stands. It is not a source of scientific
-specifications. Last updated 2026-12-18.
+specifications. Last updated 2026-12-19.
 
 ## Roadmap
 
 | Phase | Scope | State |
 | --- | --- | --- |
 | 0 | Repository and architecture assessment | Done. Its handoff preceded the approval of ECO-P1-001; there is no separate review record in this repository. |
-| 1 | Minimal foundation: registry, schemas, CLI, tests, ADRs (ECO-P1-001) | Implemented; handoff **provisionally accepted for scoping** (see Phase 1 close-out) |
+| 1 | Minimal foundation: registry, schemas, CLI, tests, ADRs (ECO-P1-001) | Implemented; handoff **provisionally accepted for scoping** (see Phase 1 close-out). Corrections (ECO-P1-002) implemented on 2026-12-19 and **awaiting review**. |
 | 2 | First scientific vertical slice: `forest-inventory.remeasurement-pairing` | Scoping only: a specification draft was written (ECO-P2-000) and is **awaiting review**. It stays out of the public repository until it is reviewed. Not approved, not implemented. |
 | 3 | Packaging, discovery, Agent Skills adapter, human-facing docs | Not started |
 | 4 | Additional methods, reference benchmarks, AI evaluations | Not started |
@@ -32,6 +32,16 @@ Each phase starts only after explicit approval.
   - **Not authorized:** code, schema, test or environment changes; dependencies;
     network use; Git writes; an executable method package; implementing Phase 2.
   - **Also recorded:** the Phase 1 decisions and the proposal below.
+- **ECO-P1-002 (Phase 1 corrections).** Written by ChatGPT and sent by Soren on
+  2026-12-19. The brief states that sending it authorizes the local corrections it
+  describes.
+  - **Authorized:** tasks T4–T8 with regression tests; the README and fixture README
+    wording; ADR addenda; schema descriptions; command help; this file.
+  - **Not authorized:** Git writes or attribution, publication, network requests, new
+    dependencies, license changes, or Phase 2 implementation. The draft specification
+    stays local and unedited.
+  - **Also requested:** a review of the draft specification against a list of scientific
+    recommendations, returned to Soren separately as proposals.
 
 ## Phase 1 close-out
 
@@ -56,9 +66,10 @@ Each phase starts only after explicit approval.
     is not claimed.
   - `METHOD_CHECK_IDS` is empty. The positive path for a registered check reference
     is shown only with a test-time monkeypatch; no real scientific check exists yet.
-- **Found by inspection during ECO-P2-000.** These are Phase 1 documentation and
-  exit-path defects. They are recorded here and were not fixed, because this task
-  allows no code or ADR changes (tasks T6, T7 and T8):
+- **Found by inspection during ECO-P2-000.** Unless a bullet says otherwise, these
+  are Phase 1 documentation and exit-path defects. They are recorded here and were
+  not fixed by this task, because it allows no code or ADR changes (tasks T6, T7 and
+  T8):
   - ADR 0002 says diagnostics "never quote the file's content". In fact:
     - the YAML loader quotes the offending text for an ambiguous plain value, a
       duplicate key or an explicit tag (sanitized and truncated), and for a
@@ -69,16 +80,76 @@ Each phase starts only after explicit approval.
       jsonschema messages that embed values.
   - Other output paths can carry input text (task T8). ERROR evidence includes the
     exception message (sanitized), and argparse's usage errors repeat the arguments
-    unsanitized. The loader also keeps no line or column positions after loading.
-  - The README describes the network guard as blocking "in-process network calls",
-    which is broader than what it blocks.
+    unsanitized.
+  - The loader keeps no line or column positions after loading, so a later check
+    cannot report a line and column. This is a limitation, not a defect, and no task
+    tracks it yet.
+  - The README described the network guard as blocking "in-process network calls",
+    which is broader than what it blocks. It has since been corrected by the README
+    rewrite of 2026-12-18.
+  - The README committed as `c0b8e8e` has two wording defects, outside this task,
+    which changes only the specification and this file. Its `package.unique-id` row
+    says "One active package per method ID", but the code has no notion of an active
+    package: it allows one package per method ID in a registry root, whatever the
+    version. It also says `validate-packages` "should also report the package that
+    passed", but its text output shows only results that are not PASS or
+    NOT_APPLICABLE, or that need human review, so the passing package of that example
+    is not named. `list` and the JSON output show every package. No task tracked these
+    when this list was written; ECO-P1-002 fixed them (see below).
   - Four exit paths differ from decision 3 below (see there).
+- **Corrected by ECO-P1-002 (2026-12-19), awaiting review.** These defects from the list
+  above are fixed, with tests:
+  - the diagnostics that quoted file content (T6, with an addendum to ADR 0002);
+  - the output that echoed input (T8);
+  - the two README wording defects;
+  - the four exit-path exceptions (T7).
+
+  The loader still keeps no positions after loading, so later checks still cannot report
+  a line and column.
+- **Found by the adversarial review of ECO-P1-002 and fixed in the same task (2026-12-19),
+  awaiting review.** Each has a regression test:
+  - When standard error also failed, Python's final flush failed again and the process
+    exited 120. The same happened for help and version text written to a failed
+    standard output. A failed stream is now pointed at the null device, and the exit code
+    (2 or 3) is kept.
+  - A path that a directory listing showed, but whose status raised `FileNotFoundError`, was
+    reported as missing (`FAIL`). On Windows that error also comes from a path too long for
+    the Windows API. It is now an access failure (`INCONCLUSIVE`).
+  - A related-method ID declared only by a package that could not be read was a `FAIL`
+    (exit 1), and `package.unique-id` could pass falsely. Both are now `INCONCLUSIVE`
+    while any package could not be read. This predates ECO-P1-002.
+  - Two kinds of malformed manifest made PyYAML raise a plain `ValueError`, which was
+    reported as an ecoscience defect (exit 3). They are now `FAIL`. This predates
+    ECO-P1-002.
+  - YAML syntax messages had lost PyYAML's fixed wording, such as "could not find expected
+    ':'". It is kept again, with the position of the construct it names. Characters that
+    PyYAML does not accept are now located by line and column.
+  - The README and ADR 0003 overstated what an unreadable referenced document gives, and
+    the README omitted related-method and check IDs from what output shows.
+- **Found by a second adversarial review of ECO-P1-002 and fixed in the same task
+  (2026-12-19), awaiting review.** Each has a regression test:
+  - With unbuffered standard output (`PYTHONUNBUFFERED=1` or `python -u`), help or version
+    text that could not be written still exited 0 with no message, because argparse
+    ignores a failed write. argparse's writes are now checked like the report's. The
+    closed-pipe tests run in both modes.
+  - With no standard output at all (as under `pythonw`), usage errors exited 3, not 2.
+  - While a package could not be read, a related method declared by exactly one readable
+    package still passed. It is now `INCONCLUSIVE`. The messages for these cases said
+    "could be read" where only schema-valid packages count; they now say "schema-valid".
+  - Tests were missing for duplicates among readable packages while another package could
+    not be read, for each error class on a referenced directory that was listed, for a
+    referenced file that cannot be resolved, and for a crashed schema check.
+  - Wording: the README now says that a check with both an access failure and a violation
+    is `FAIL`. ADR 0003, the registry docstring and the known limitations now say which
+    disappearing paths are access failures. The `--help` exit-code list names the
+    invalid-path case.
 
 ## Decisions and a proposal recorded on 2026-12-18
 
 Decided by Soren and relayed in ECO-P2-000, except where an item says it is a
-proposal. The ADRs are unchanged; if a decision or an approved proposal changes
-recorded behaviour, a later task updates them.
+proposal. ECO-P1-002 amended ADR 0002 and ADR 0003 with addenda dated 2026-12-19. If a
+decision or an approved proposal changes recorded behaviour again, a later task updates
+them.
 
 1. **Python.** The target remains Python >=3.11. Verification covers Windows CPython
    3.13.15 only. Tasks T1–T3 below are tracked, not attempted.
@@ -111,12 +182,22 @@ recorded behaviour, a later task updates them.
      - An unreadable directory on a referenced path is reported as FAIL rather than
        INCONCLUSIVE.
      - An exception during rendering or writing the output is uncaught and exits 1.
+   - **Fixed in ECO-P1-002 (T7, 2026-12-19).** Each path is now classified explicitly. The
+     root is judged by the class of its `os.stat` error. Inside the root, a path is missing
+     only when a directory listing lacks its name, and any error from inspecting a listed
+     path is an access failure. A rendering or write failure exits 3. The
+     unreadable-manifest path is now tested. See the addendum to
+     [ADR 0003](decisions/0003-result-statuses.md).
 4. **Empty registry.**
    - `list` keeps `NO_PACKAGES` with exit 0 (decision).
    - `validate-packages`: **a proposal, not a decision.** An existing, readable
      registry with no packages would give `NO_PACKAGES` with exit 4, because nothing
      was validated. Until the proposal is approved and implemented (T4), the code,
      ADR 0003 and the README give exit 0, as ADR 0003 specifies.
+   - **Approved and implemented on 2026-12-19.** Soren approved the proposal by sending
+     ECO-P1-002. `validate-packages` now gives `NO_PACKAGES` with exit 4, and `list`
+     keeps exit 0. The impact list below was the estimate made before the change; the
+     changes it names were made.
    - **Impact, by inspection:**
      - The result schema already allows `NO_PACKAGES` and exit 4. Only its
        `exit_code` description needs a change.
@@ -134,20 +215,42 @@ recorded behaviour, a later task updates them.
        `tests/test_registry.py::test_empty_root_is_not_presented_as_validated`,
        and the `NO_PACKAGES` case of `tests/test_results.py`.
 
-## Phase 1 follow-up tasks (tracked, not attempted)
+## Phase 1 follow-up tasks
 
-| ID | Task | Needs |
-| --- | --- | --- |
-| T1 | Clean install from `requirements-dev-windows-x86_64.txt` in a fresh venv | Network approval |
-| T2 | Run the suite on Python 3.11 with normal certificate verification | A 3.11 pip with working TLS; network approval |
-| T3 | Run the three skipped symlink tests | A system that allows symlinks (for example Linux, macOS, or Windows with the privilege) |
-| T4 | If the proposal is approved: exit 4 for `validate-packages` on an empty registry (decision 4) | Soren's approval of the proposal, then a code task: code, ADR note, README, docstring, schema description, tests |
-| T5 | Add the missing tests listed under "Test gaps" | A code task |
-| T6 | Correct the Phase 1 documentation: ADR 0002's statement about diagnostics (a superseding note), and the README's network-guard wording | A documentation task |
-| T7 | Fix the four exit-path exceptions under decision 3, with tests. Classify each path with one `os.stat` call and explicit error classes instead of pathlib's boolean predicates, and test each case. | A code task |
-| T8 | Stop Phase 1 output from echoing input: ERROR evidence carries the exception message, and argparse's usage errors repeat the arguments unsanitized. Replace both with fixed text (plus the sanitized path where an invocation error needs it), with tests. | A code task |
+| ID | Task | Needs | State |
+| --- | --- | --- | --- |
+| T1 | Clean install from `requirements-dev-windows-x86_64.txt` in a fresh venv | Network approval | Open |
+| T2 | Run the suite on Python 3.11 with normal certificate verification | A 3.11 pip with working TLS; network approval | Open |
+| T3 | Run the three skipped symlink tests | A system that allows symlinks (for example Linux, macOS, or Windows with the privilege) | Open |
+| T4 | If the proposal is approved: exit 4 for `validate-packages` on an empty registry (decision 4) | Soren's approval of the proposal, then a code task: code, ADR note, README, docstring, schema description, tests | Done in ECO-P1-002; awaiting review |
+| T5 | Add the missing tests listed under "Test gaps" | A code task | Done in ECO-P1-002, except the gaps that remain by design; awaiting review |
+| T6 | Correct ADR 0002's statement about diagnostics with a superseding note. (The README's network-guard wording is corrected in the README rewrite of 2026-12-18.) | A documentation task | Done in ECO-P1-002: diagnostics changed and an ADR 0002 addendum added; awaiting review |
+| T7 | Fix the four exit-path exceptions under decision 3, with tests. Classify each path with one `os.stat` call and explicit error classes instead of pathlib's boolean predicates, and test each case. | A code task | Done in ECO-P1-002; awaiting review |
+| T8 | Stop Phase 1 output from echoing input: ERROR evidence carries the exception message, and argparse's usage errors repeat the arguments unsanitized. Replace both with fixed text (plus the sanitized path where an invocation error needs it), with tests. | A code task | Done in ECO-P1-002, without repeating any `--root` path; awaiting review |
 
 ## Test gaps (confirmed by inspection, 2026-12-18)
+
+**Status after ECO-P1-002 (2026-12-19).** The new tests cover:
+- `list --format json` on invalid and empty registries, and at exits 3 and 4;
+- 3 > 1 and 1 > 4 with real mandatory failures;
+- `decide()` with advisory and mandatory results together;
+- the advisory warning label, through a report built in the test, because no advisory
+  check exists yet;
+- the unreadable manifest, with a real access failure on Windows.
+
+The adversarial review of ECO-P1-002 found more gaps, now covered: the review-record
+index with more than one record, a root that raises `NotADirectoryError`, a failure while
+producing JSON, and a manifest or referenced document that is not a regular file (a FIFO,
+simulated). Each of those tests was shown to fail against a deliberately broken copy of
+the code.
+
+Still open:
+- the positive path for a registered check reference, which waits for real checks in
+  Phase 2;
+- a machine-readable form for exit 2 and for exit 3 outside the checks, which do not
+  exist by design (open question 4).
+
+The list below is the original record.
 
 - **Machine-readable errors.**
   - CLI JSON is schema-validated for `validate-packages` at exits 0, 1, 3 (a check
@@ -187,7 +290,7 @@ no review is recorded.
    scope of ECO-P2-001.
 2. **Scientific questions.** The open questions listed in the draft specification.
 3. **Empty registry.** Approve or reject the `validate-packages` proposal (decision
-   4).
+   4). *Resolved 2026-12-19: approved and implemented in ECO-P1-002.*
 4. **Machine-readable invocation errors.** Should exit 2, and exit 3 outside the
    checks, also emit a JSON envelope? Today both write to stderr only.
 5. **License.** None has been selected.
@@ -197,11 +300,34 @@ no review is recorded.
 - No scientific methods, checks, analysis contracts or run records exist yet. The
   Phase 2 draft specification is a document only, and it is not published yet.
   `registry.METHOD_CHECK_IDS` is empty, so any manifest `checks` reference fails.
-- **Empty registry:** `validate-packages` exits 0, as ADR 0003 specifies. A change to
-  exit 4 is proposed (decision 4), not approved or implemented.
-- **Exit paths:** four exceptions to decision 3 (T7).
-- **Diagnostics quote file content**, contrary to ADR 0002 (T6). Most quoting is
-  sanitized and truncated; PyYAML's syntax-error text is not.
+- **Visible identifiers.** By design, reports show paths relative to the registry root
+  and identifiers from schema-valid manifests. The list is in the
+  [ADR 0002](decisions/0002-manifest-format.md) addendum. Output is not confidential.
+- **Access failures are mostly simulated in tests.** Most Windows and POSIX error cases
+  are simulated by replacing `os` functions. Only these real failures are exercised:
+  - a Windows sharing violation on a manifest;
+  - an invalid Windows path name;
+  - closed standard-output and standard-error pipes, with buffered and unbuffered output;
+  - a manifest or referenced document deleted during a run.
+
+  The POSIX branch of the unreadable-manifest test (mode 000) has not run. Windows paths
+  longer than the Windows API allows were checked by the review agents, not by a test.
+- **Filesystem changes during a run** are not handled specially. A path that disappears
+  between the listing that found it and its inspection is an access failure
+  (`INCONCLUSIVE`, exit 4). A referenced document that is already gone when
+  `package.paths` lists its directory is missing (`FAIL`, exit 1), even if discovery saw
+  it. Repeat a run during which files may have changed.
+- **An unreachable registry root is reported as missing.** `--root` is judged by the error
+  class alone, so on Windows an existing root whose path is too long for the Windows API,
+  or that is on a network share that dropped out, gives exit 2 instead of an unreadable
+  root (exit 4). Deciding absence by listing the parent directory, as inside the root,
+  would fix this; it needs care for empty values, missing parents and paths below a file.
+- **If standard error also fails** while a failure is being reported, no message is
+  shown, but the exit code still reports the failure (tested with closed pipes).
+- **Packages that could not be read** make every related-method reference that would
+  otherwise pass or be missing, and every `package.unique-id` that would pass,
+  `INCONCLUSIVE`, so one unreadable package marks the other packages as having blocking
+  findings.
 - **Python 3.11 is unverified** (T2). Only Windows 11 x86-64 with CPython 3.13.15 has
   been tested.
 - **Symlink tests are skipped on this machine:** the account lacks the symlink
@@ -224,3 +350,9 @@ no review is recorded.
 | 2026-12-18 | Same suite run with the user profile directory as cwd | 203 passed, 3 skipped |
 | 2026-12-18 | `.\.venv\Scripts\python.exe -m pip check` | No broken requirements |
 | 2026-12-18 | The first command again, after the ECO-P2-000 documentation changes and the pre-publication clean-up (a source comment, `.gitignore`, `.gitattributes`, the README and this file) | 203 passed, 3 skipped (symlink privilege unavailable), 0 failed |
+| 2026-12-18 | The first command again, at commit `c0b8e8e` (README rewrite), with this file's later ECO-P2-000 changes uncommitted | 203 passed, 3 skipped (symlink privilege unavailable), 0 failed |
+| 2026-12-19 | The first command again, after ECO-P1-002 and the fixes from its two review rounds | 310 passed, 3 skipped (symlink privilege unavailable), 0 failed |
+| 2026-12-19 | The same suite with `PYTHONUNBUFFERED=1` set (run from Git Bash) | 310 passed, 3 skipped |
+| 2026-12-19 | `.\.venv\Scripts\python.exe -m pytest -q`, the command in the README | 310 passed, 3 skipped |
+| 2026-12-19 | The four commands under "Explore the synthetic packages" in the README | Exits 0, 0, 1 and 1, as the README states. The `invalid-mixed` validation reports `BLOCKED` with PASS 20, FAIL 7, INCONCLUSIVE 0, NOT_APPLICABLE 13, NOT_RUN 9, ERROR 0. The `good` row of `list` reads "no blocking findings" |
+| 2026-12-19 | Mutation check by a scratch script, not in the repository: 13 deliberate defects in the ECO-P1-002 changes, each run against the tests written for it | All 13 detected |

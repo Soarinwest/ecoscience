@@ -3,6 +3,17 @@
 Nothing found under a registry root is imported, executed or evaluated.
 Manifests are parsed by ecoscience.safe_yaml; other package files are only
 checked for safe location and existence, never opened.
+
+Filesystem errors are classified explicitly (docs/decisions/0003-result-statuses.md).
+Inside the registry root, a path is missing (FAIL) only when a listing of the directory
+that should hold it lacks its name. Any error from inspecting a path is an access failure
+that leaves the question open (INCONCLUSIVE). That includes FileNotFoundError for a path
+that was listed: Windows raises it for a path too long for its API and for a network share
+that dropped out, and a path that disappears between its listing and its inspection is
+treated the same way. Each check lists again, so a path gone before that listing is missing.
+The CLI rejects a root that does not exist before validation starts; here, a root that cannot be
+resolved is reported as unreadable. Diagnostics never repeat exception messages, which can
+contain absolute paths.
 """
 
 from __future__ import annotations
@@ -109,9 +120,10 @@ def _describe(error) -> str:
     kind, expected = error.validator, error.validator_value
     if kind == "required":
         problem = safe_text(error.message)
-    elif kind == "additionalProperties":
-        unknown = sorted(set(error.instance) - set(error.schema.get("properties", {})))
-        problem = "unknown field(s): " + ", ".join(safe_text(k, 40) for k in unknown)
+    elif kind == "additionalProperties":  # unknown keys are not repeated; the allowed ones are
+        allowed = list(error.schema.get("properties", {}))
+        unknown = len(set(error.instance) - set(allowed))
+        problem = f"{unknown} unknown field(s), not repeated here; allowed: {', '.join(allowed)}"
     elif kind == "type":
         problem = f"expected {expected} but found {_json_type(error.instance)}"
         if expected == "string" and not isinstance(error.instance, (list, dict)):
@@ -130,8 +142,8 @@ def _describe(error) -> str:
         problem = f"length must be {'at least' if kind == 'minLength' else 'at most'} {expected}"
     elif kind == "uniqueItems":
         problem = "contains duplicate entries"
-    else:
-        problem = safe_text(error.message)
+    else:  # jsonschema's own message could embed the value
+        problem = f"does not satisfy the schema rule '{kind}'"
     description = error.schema.get("description") if isinstance(error.schema, dict) else None
     if description and kind in ("type", "pattern", "format", "not", "minLength", "maxLength"):
         problem += f" (expected: {description})"
@@ -140,13 +152,19 @@ def _describe(error) -> str:
 
 # --- filesystem helpers ----------------------------------------------------
 
-def _is_link(path: Path) -> bool:
-    """True for symbolic links and Windows junctions or other path-redirecting reparse points."""
-    try:
-        st = os.lstat(path)
-    except OSError:
-        return False
-    return stat.S_ISLNK(st.st_mode) or bool(getattr(st, "st_reparse_tag", 0) & _NAME_SURROGATE)
+def _kind(path: Path) -> str:
+    """'link', 'dir', 'file' or 'other' for the path itself, which is never followed.
+
+    'link' covers symbolic links and Windows junctions or other path-redirecting reparse
+    points. One os.lstat call. OSError propagates: callers report it as an access failure,
+    because the path was listed before it was inspected.
+    """
+    st = os.lstat(path)
+    if stat.S_ISLNK(st.st_mode) or getattr(st, "st_reparse_tag", 0) & _NAME_SURROGATE:
+        return "link"
+    if stat.S_ISDIR(st.st_mode):
+        return "dir"
+    return "file" if stat.S_ISREG(st.st_mode) else "other"
 
 
 def _rel(root: Path, path: Path) -> str:
@@ -172,9 +190,14 @@ def _discover(root: Path) -> _Discovery:
                 found.nested.append(f"{rel} (inside package {enclosing})")
         for entry in entries:
             path = Path(entry.path)
-            if _is_link(path):
+            try:
+                kind = _kind(path)
+            except OSError:
+                found.unreadable.append(_rel(root, path))
+                continue
+            if kind == "link":
                 found.links.append(_rel(root, path))
-            elif entry.is_dir(follow_symlinks=False):
+            elif kind == "dir":
                 stack.append((path, rel if is_package else enclosing))
             elif entry.name != MANIFEST and entry.name.lower() in ("method.yaml", "method.yml"):
                 found.misnamed.append(_rel(root, path))
@@ -184,8 +207,23 @@ def _discover(root: Path) -> _Discovery:
     return found
 
 
-def _path_problem(root: Path, package_dir: Path, rel: str) -> str | None:
-    """Why `rel` is not a safe, existing file inside the package, or None if it is."""
+def _path_problem(root: Path, package_dir: Path, rel: str) -> tuple[Status, str] | None:
+    """(status, why) if `rel` is not a safe, existing file inside the package, or None if it is.
+
+    FAIL: unsafe, ambiguous, missing or outside the package. INCONCLUSIVE: an access
+    failure stopped the check, so whether the file is there is unknown.
+    """
+    problem = _unsafe(rel)
+    if problem is None:
+        try:
+            problem = _missing(root, package_dir, rel)
+        except OSError as exc:
+            return Status.INCONCLUSIVE, f"could not be checked ({type(exc).__name__})"
+    return (Status.FAIL, problem) if problem else None
+
+
+def _unsafe(rel: str) -> str | None:
+    """Why `rel` is not a safe relative path, judged from its text alone."""
     if any(ord(c) < 32 or ord(c) == 127 for c in rel):
         return "contains control characters"
     if "\\" in rel:
@@ -204,20 +242,27 @@ def _path_problem(root: Path, package_dir: Path, rel: str) -> str | None:
             return "contains a character reserved on Windows"
         if _RESERVED_NAME.fullmatch(part):
             return "uses a reserved Windows device name"
-    current = package_dir
-    for part in parts:
-        try:
-            names = os.listdir(current)
-        except OSError:
-            return "passes through something that is not a readable directory"
+    return None
+
+
+def _missing(root: Path, package_dir: Path, rel: str) -> str | None:
+    """Why the safe path `rel` does not name a regular file inside the package, or None.
+    Absence is decided by directory listings only. Raises OSError when the filesystem
+    cannot answer."""
+    current, kind = package_dir, "dir"
+    for part in rel.split("/"):
+        if kind != "dir":
+            return "passes through something that is not a directory"
+        names = os.listdir(current)
         if part not in names:
             if part.lower() in {n.lower() for n in names}:
                 return "differs in letter case from the file on disk (breaks on case-sensitive systems)"
             return "does not exist"
         current = current / part
-        if _is_link(current):
+        kind = _kind(current)
+        if kind == "link":
             return "passes through a symbolic link or junction"
-    if not current.is_file():
+    if kind != "file":
         return "is not a regular file"
     resolved = current.resolve(strict=True)
     if not (resolved.is_relative_to(package_dir.resolve(strict=True)) and resolved.is_relative_to(root)):
@@ -232,7 +277,7 @@ def _check_discovery(found: _Discovery) -> Finding:
         [f"link, not followed: {p}" for p in found.links]
         + [f"nested package: {p}" for p in found.nested]
         + [f"misnamed manifest (must be exactly '{MANIFEST}'): {p}" for p in found.misnamed]
-        + [f"unreadable directory, not examined: {p}" for p in found.unreadable]
+        + [f"could not be read, not examined: {p}" for p in found.unreadable]
     )
     if found.links or found.nested or found.misnamed:
         return Finding(
@@ -247,7 +292,7 @@ def _check_discovery(found: _Discovery) -> Finding:
     if found.unreadable:
         return Finding(
             Status.INCONCLUSIVE,
-            "Some directories could not be read, so any packages inside them were not examined.",
+            "Some directories or entries could not be read, so any packages inside them were not examined.",
             evidence,
             "Make the directories readable and re-run.",
         )
@@ -256,18 +301,20 @@ def _check_discovery(found: _Discovery) -> Finding:
 
 def _check_load(pkg: _Package) -> Finding:
     path = pkg.dir / MANIFEST
-    if _is_link(path):
-        return Finding(Status.FAIL, "The manifest is a symbolic link or junction and was not read.",
-                       [pkg.manifest_rel], "Replace the link with a regular file.")
-    if not path.is_file():
-        return Finding(Status.FAIL, "The manifest is not a regular file.", [pkg.manifest_rel],
-                       f"'{MANIFEST}' must be a regular file.")
     try:
-        with path.open("rb") as fh:
-            data = fh.read(safe_yaml.MAX_BYTES + 1)
-    except OSError as exc:
+        kind = _kind(path)
+        if kind == "file":
+            with path.open("rb") as fh:
+                data = fh.read(safe_yaml.MAX_BYTES + 1)
+    except OSError as exc:  # discovery listed it, so even FileNotFoundError is an access failure
         return Finding(Status.INCONCLUSIVE, "The manifest could not be read, so the package was not examined.",
                        [f"{pkg.manifest_rel}: {type(exc).__name__}"], "Make the file readable and re-run.")
+    if kind == "link":
+        return Finding(Status.FAIL, "The manifest is a symbolic link or junction and was not read.",
+                       [pkg.manifest_rel], "Replace the link with a regular file.")
+    if kind != "file":
+        return Finding(Status.FAIL, "The manifest is not a regular file.", [pkg.manifest_rel],
+                       f"'{MANIFEST}' must be a regular file.")
     try:
         pkg.manifest = safe_yaml.load(data)
     except safe_yaml.ManifestError as exc:
@@ -294,9 +341,14 @@ def _check_schema(pkg: _Package) -> Finding:
     return Finding(Status.PASS, "The manifest conforms to method schema version 1.")
 
 
-def _check_unique(pkg: _Package, index: dict[str, list[_Package]]) -> Finding:
+def _check_unique(pkg: _Package, index: dict[str, list[_Package]], incomplete: bool) -> Finding:
     method_id = pkg.manifest["id"]
     holders = index[method_id]
+    if len(holders) == 1 and incomplete:
+        return Finding(Status.INCONCLUSIVE,
+                       f"No other schema-valid package declares method ID '{method_id}', but some packages "
+                       "could not be read, so uniqueness is not confirmed.",
+                       remediation="Make every package in the registry root readable and re-run.")
     if len(holders) == 1:
         return Finding(Status.PASS, f"Method ID '{method_id}' is declared by exactly one package.")
     return Finding(
@@ -315,49 +367,62 @@ def _check_paths(root: Path, pkg: _Package) -> Finding:
     refs += [(f"reviews/{i}/evidence", r["evidence"]) for i, r in enumerate(manifest.get("reviews", []))]
     if not refs:
         return Finding(Status.NOT_APPLICABLE, "The manifest references no files.")
-    problems = []
+    problems = []  # (status, evidence); the manifest's value is not repeated, the field name locates it
     for where, rel in refs:
-        problem = _path_problem(root, pkg.dir, rel)
-        if problem:
-            problems.append(f"{where}: '{safe_text(rel)}' {problem}")
-    if problems:
+        found = _path_problem(root, pkg.dir, rel)
+        if found:
+            problems.append((found[0], f"{where}: {found[1]}"))
+    if any(status is Status.FAIL for status, _ in problems):
         return Finding(
             Status.FAIL,
             "Some referenced paths are unsafe, ambiguous or missing.",
-            problems,
+            [text for _, text in problems],
             "Use '/'-separated paths relative to the package directory that name existing regular "
             "files inside it, with exact letter case and no links.",
         )
+    if problems:
+        return Finding(Status.INCONCLUSIVE, "Some referenced paths could not be checked because of access failures.",
+                       [text for _, text in problems], "Make the listed paths readable and re-run.")
     return Finding(Status.PASS, f"All {len(refs)} referenced file(s) exist inside the package.")
 
 
-def _check_references(pkg: _Package, index: dict[str, list[_Package]]) -> Finding:
+def _check_references(pkg: _Package, index: dict[str, list[_Package]], incomplete: bool) -> Finding:
     manifest = pkg.manifest
     related, checks = manifest.get("related_methods", []), manifest.get("checks", [])
     if not related and not checks:
         return Finding(Status.NOT_APPLICABLE, "The manifest declares no related methods or check references.")
-    problems = []
+    problems = []  # (status, evidence)
     for ref in related:
         holders = index.get(ref, [])
         if ref == manifest["id"]:
-            problems.append(f"related_methods: '{ref}' refers to this package itself")
+            problems.append((Status.FAIL, f"related_methods: '{ref}' refers to this package itself"))
+        elif not holders and incomplete:  # a package that could not be read may declare it
+            problems.append((Status.INCONCLUSIVE, f"related_methods: no schema-valid package has ID '{ref}', "
+                                                  "and some packages could not be read"))
         elif not holders:
-            problems.append(f"related_methods: no schema-valid package in this registry root has ID '{ref}'")
+            problems.append((Status.FAIL, f"related_methods: no schema-valid package in this registry root has ID '{ref}'"))
         elif len(holders) > 1:
-            problems.append(f"related_methods: '{ref}' is ambiguous; {len(holders)} packages declare it")
+            problems.append((Status.FAIL, f"related_methods: '{ref}' is ambiguous; {len(holders)} packages declare it"))
+        elif incomplete:  # ... or declare it a second time
+            problems.append((Status.INCONCLUSIVE, f"related_methods: one schema-valid package has ID '{ref}', "
+                                                  "but some packages could not be read"))
     seen = set()
     for i, check in enumerate(checks):
         check_id = check["id"]
         if check_id in seen:
-            problems.append(f"checks/{i}: '{check_id}' is listed more than once")
+            problems.append((Status.FAIL, f"checks/{i}: '{check_id}' is listed more than once"))
             continue
         seen.add(check_id)
         if check_id not in METHOD_CHECK_IDS:
-            problems.append(f"checks/{i}: '{check_id}' is not a check registered in this ecoscience version; "
-                            "no implementation exists, so it cannot run")
-    if problems:
-        return Finding(Status.FAIL, "Some references do not resolve.", problems,
+            problems.append((Status.FAIL, f"checks/{i}: '{check_id}' is not a check registered in this ecoscience "
+                                          "version; no implementation exists, so it cannot run"))
+    texts = [text for _, text in problems]
+    if any(status is Status.FAIL for status, _ in problems):
+        return Finding(Status.FAIL, "Some references do not resolve.", texts,
                        "Reference only method IDs present in this registry root and check IDs registered in the ecoscience core.")
+    if problems:
+        return Finding(Status.INCONCLUSIVE, "Some related methods could not be resolved to exactly one package "
+                       "because some packages could not be read.", texts, "Make every package in the registry root readable and re-run.")
     return Finding(Status.PASS, f"All {len(related)} related-method and {len(checks)} check reference(s) resolve.")
 
 
@@ -367,17 +432,18 @@ def _check_review(pkg: _Package) -> Finding:
     kind = _REVIEW_KIND.get(state)
     if kind is None:
         return Finding(Status.NOT_APPLICABLE, f"review_state {state} makes no review claim to verify.")
-    records = [r for r in manifest.get("reviews", []) if r["kind"] == kind]
-    current = [r for r in records if r["method_version"] == version]
-    if current:
+    records = [(i, r) for i, r in enumerate(manifest.get("reviews", [])) if r["kind"] == kind]
+    current = [(i, r) for i, r in records if r["method_version"] == version]
+    if current:  # records are located by index; reviewer names are not repeated
         return Finding(
             Status.PASS,
             f"A {kind} review record exists for version {version}. Software cannot verify that the "
             "review took place or was adequate; a person must confirm it.",
-            [f"{kind} review of {version} dated {r['date']} by {safe_text(r['reviewer'])}" for r in current],
+            [f"reviews/{i}: {kind} review of {version} dated {r['date']}" for i, r in current],
             requires_human_review=True,
         )
-    evidence = [f"{kind} review recorded for version {r['method_version']}, not {version}" for r in records]
+    evidence = [f"reviews/{i}: {kind} review recorded for version {r['method_version']}, not {version}"
+                for i, r in records]
     return Finding(
         Status.FAIL,
         f"review_state {state} requires a {kind} review record for the current version {version}.",
@@ -401,7 +467,7 @@ def _safely(fn, *args) -> Finding:
             Status.ERROR,
             "The check failed to execute or returned an invalid result. This is a defect in "
             "ecoscience, not a finding about the package.",
-            [f"{type(exc).__name__}: {safe_text(exc)}"],
+            [f"{type(exc).__name__} (message not shown)"],  # the message can carry input or paths
             "Report this defect. The package was not assessed by this check.",
         )
 
@@ -420,9 +486,17 @@ def _gate(findings: dict[str, Finding]) -> Finding | None:
 
 
 def validate_registry(root: Path, command: str = "validate-packages") -> Report:
-    """Discover and validate every package under `root` (which must be an existing directory)."""
-    root = root.resolve(strict=True)
-    found = _discover(root)
+    """Discover and validate every package under `root`.
+
+    The CLI rejects a root that does not exist before calling this. A root that cannot
+    be resolved or read is reported as unreadable (INCONCLUSIVE).
+    """
+    try:
+        root = root.resolve(strict=True)
+    except OSError:
+        found = _Discovery(unreadable=["."])
+    else:
+        found = _discover(root)
     results = [_result("registry.discovery", Subject("registry", "."), _safely(_check_discovery, found))]
 
     findings: dict[str, dict[str, Finding]] = {}
@@ -434,14 +508,18 @@ def validate_registry(root: Path, command: str = "validate-packages") -> Report:
     for pkg in found.packages:
         if pkg.schema_ok:
             index.setdefault(pkg.manifest["id"], []).append(pkg)
+    # Packages that could not be read (unreadable entries, or a manifest left INCONCLUSIVE or
+    # ERROR) may declare any ID, so the index cannot show that an ID is absent or unique.
+    incomplete = bool(found.unreadable) or any(
+        finding.status in (Status.INCONCLUSIVE, Status.ERROR) for f in findings.values() for finding in f.values())
 
     packages = []
     for pkg in found.packages:
         f = findings[pkg.rel]
         gate = _gate(f)
-        f["package.unique-id"] = gate or _safely(_check_unique, pkg, index)
+        f["package.unique-id"] = gate or _safely(_check_unique, pkg, index, incomplete)
         f["package.paths"] = gate or _safely(_check_paths, root, pkg)
-        f["package.references"] = gate or _safely(_check_references, pkg, index)
+        f["package.references"] = gate or _safely(_check_references, pkg, index, incomplete)
         f["package.review-state"] = gate or _safely(_check_review, pkg)
 
         subject = Subject("package", pkg.rel, pkg.method_id)

@@ -2,6 +2,8 @@
 
 - **Status:** Accepted (format: decision D2 in ECO-P1-001). The implementation details
   below were decided within the approved scope and are flagged for architectural review.
+  Amended on 2026-12-19 by the addendum below (ECO-P1-002), which corrects the statement
+  about diagnostics.
 - **Date recorded:** 2026-12-18
 
 ## Decision
@@ -64,7 +66,8 @@ values from the parser events itself.
 
 Quoted and block scalars are always strings. Examples and fixtures quote
 identifiers, versions and dates. Diagnostics give the line and column with a short
-problem description; they never quote the file's content.
+problem description; they never quote the file's content. *(Not accurate for the Phase 1
+code; superseded by the addendum of 2026-12-19.)*
 
 ### Method ID convention
 
@@ -137,3 +140,51 @@ Unreadable directories make discovery INCONCLUSIVE.
   matches before a final newline.
 - The 256 KiB, 20-level and 50-evidence-item limits were chosen as generous bounds,
   not derived from measurements.
+
+## Addendum, 2026-12-19 (ECO-P1-002): what output shows
+
+This addendum supersedes the sentence above saying that diagnostics "never quote the
+file's content". That was not true of the Phase 1 code (task T6 in
+[project state](../STATE.md)). The corrections were authorized by Soren by sending the
+ECO-P1-002 brief, which ChatGPT wrote. This section records the rule that is now
+implemented and tested.
+
+**Loader messages** (`safe_yaml`) give the line and column wherever PyYAML reports a
+position, including for characters it does not accept, and describe the problem in fixed
+words. They do not quote values, keys, tags or anchors. PyYAML's own wording is kept only
+where it is fixed text, made of letters, spaces and commas, PyYAML's token names (such as
+`<stream end>`) and single quoted YAML indicator characters (such as `':'` or `']'`).
+That covers its context phrases, with their position (for example "while scanning a
+simple key at line 4, column 1"), and problem phrases such as "mapping values are not
+allowed here" or "could not find expected ':'". A problem phrase that quotes a character,
+tag handle or anchor from the file is dropped, but a quoted character that is a YAML
+indicator can be repeated. A message may also give the line where a repeated key was first
+defined, the byte offset of invalid UTF-8, or the file size and its limit. A few messages
+have no position: the size limit, an empty file, and an escape sequence or number that
+PyYAML cannot convert.
+
+**Schema messages** locate the problem as a path of schema field names and array indices.
+They describe it with words and values from the schema: the expected type, the allowed
+values and field descriptions. Unknown fields are counted, not named; the message lists
+the fields allowed at that place instead.
+
+**Shown by design:**
+- paths relative to the registry root: package directories, and the entries that discovery
+  reports (links, nested packages, misnamed manifests, entries that could not be read);
+- from schema-valid manifests: method IDs, versions, review states, titles (in JSON package
+  summaries only), related-method and check IDs, and, for review records, their index,
+  kind, method version and date;
+- for a referenced document, the field that names it (for example `documents/methodology`)
+  and the problem, but not the path written in the manifest;
+- exception class names, never their messages.
+
+**Never shown:** command-line values (the `--root` path, unknown options and values),
+exception messages, unknown keys, values that break the YAML rules, tag text, path values
+written in manifests, and reviewer names.
+
+**Escaping.** Text output escapes non-printable characters as `\uXXXX` on every line,
+including those that come from directory names. JSON output is ASCII-only.
+
+**Limits.** This limits what output repeats. It does not make output confidential.
+Directory and file names under the registry root, and the identifiers listed above, can
+still reveal information. Review output before sharing it.
