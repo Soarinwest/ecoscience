@@ -1,0 +1,155 @@
+format: "forest-review-doubles/1"
+case_id: "fixture.seedling-network"
+label: "TEST DOUBLES: scripted responses for the ECO-AG-001 offline demonstration. They are not a human or model review and are not evidence of how any reviewer performs."
+origin:
+  kind: "test-double"
+  model: "none"
+  tokens: 0
+  cost: "none"
+  elapsed_seconds: "unknown"
+  label: "TEST DOUBLE: scripted for the ECO-AG-001 demonstration"
+submissions:
+  - reviewer: "forest-biometrician"
+    round: "first-pass"
+    tools_executed:
+      - {tool: "hand calculation", detail: "(40 - 50) / 50 for the 60 same-threshold plots."}
+    recommended_checks:
+      - "Produce regional inclusion weights and a nonresponse assessment before any regional estimate."
+    findings:
+      - finding_id: "B1"
+        claim_id: "C1"
+        assessment: "supported-within-scope"
+        consequence: "none"
+        evidence_ids: ["EV-03", "EV-04"]
+        calculation: {check_id: "relative-change", unit: "CMP-1", value: -20}
+        justification: "Scripted double. EV-03 puts the same 60 plots at 15 cm at both visits and EV-04 gives unweighted means of 50 and 40 with equal areas and complete counts, so the -20% statement holds for those 60 plots."
+        suggested_action: "Keep the statement limited to the 60 plots and to unweighted means."
+      - finding_id: "B2"
+        claim_id: "C2"
+        assessment: "insufficient-evidence"
+        consequence: "high"
+        evidence_ids: ["EV-02", "EV-03", "EV-05"]
+        justification: "Scripted double. The -20% comes from 60 of the 120 enrolled plots: 40 have no second visit (EV-02), 20 changed threshold (EV-03), and there are no inclusion weights or nonresponse assessment (EV-05)."
+        missing_evidence: ["Regional inclusion weights for the enrolled plots", "An assessment of the 40 plots without a second visit"]
+        suggested_action: "Restate the figure as describing the 60 plots, or obtain the weights and the nonresponse assessment."
+  - reviewer: "statistician"
+    round: "first-pass"
+    tools_executed: []
+    recommended_checks:
+      - "Estimate plot-level variance before attaching any uncertainty to the change."
+    findings:
+      - finding_id: "S1"
+        claim_id: "C2"
+        assessment: "insufficient-evidence"
+        consequence: "high"
+        evidence_ids: ["EV-04", "EV-05"]
+        justification: "Scripted double. Only unweighted means are available, with no plot-level values (EV-04) and no inclusion weights (EV-05), so neither a regional estimate nor its uncertainty can be formed."
+        missing_evidence: ["Plot-level values or their variance"]
+        suggested_action: "Do not report a regional percentage until weights and plot-level data exist."
+      - finding_id: "S2"
+        claim_id: "C5"
+        assessment: "contradicted"
+        consequence: "high"
+        evidence_ids: ["EV-06"]
+        justification: "Scripted double. The two changes share the 2020 observation, so they are dependent by construction; EV-06 gives no reason for independence beyond there being two intervals."
+        suggested_action: "Treat the three visits as one series and model the dependence."
+  - reviewer: "forest-ecologist"
+    round: "first-pass"
+    tools_executed: []
+    recommended_checks: []
+    findings:
+      - finding_id: "E1"
+        claim_id: "C3"
+        assessment: "supported-within-scope"
+        consequence: "low"
+        evidence_ids: ["EV-04"]
+        justification: "Scripted double, written as a deliberate dissent for the demonstration: the lower T2 mean in EV-04 is read as lower survival."
+      - finding_id: "E2"
+        claim_id: "C4"
+        assessment: "insufficient-evidence"
+        consequence: "high"
+        evidence_ids: ["EV-04", "EV-07"]
+        justification: "Scripted double. A fall in small stems (EV-04) says nothing about which species reach the canopy, and no transitions between size classes were measured (EV-07)."
+        missing_evidence: ["Measured transitions from seedling to sapling, by species"]
+        suggested_action: "Remove the canopy forecast or support it with transition data."
+  - reviewer: "tree-biologist"
+    round: "first-pass"
+    tools_executed: []
+    recommended_checks: []
+    findings:
+      - finding_id: "T1"
+        claim_id: "C3"
+        assessment: "insufficient-evidence"
+        consequence: "high"
+        evidence_ids: ["EV-04", "EV-07"]
+        justification: "Scripted double. Stems were counted, not tagged (EV-07), so a lower count (EV-04) cannot separate mortality from reduced ingrowth or changed recruitment."
+        missing_evidence: ["Records that follow individual stems between visits"]
+        suggested_action: "Describe the change as a change in counts, not in survival."
+      - finding_id: "T2"
+        claim_id: "C4"
+        assessment: "insufficient-evidence"
+        consequence: "high"
+        evidence_ids: ["EV-07"]
+        justification: "Scripted double. No seedling-to-sapling transitions were measured (EV-07), so life-stage progression cannot be inferred."
+        missing_evidence: ["Measured transitions from seedling to sapling"]
+  - reviewer: "silviculturist"
+    round: "first-pass"
+    tools_executed: []
+    recommended_checks: []
+    findings:
+      - finding_id: "V1"
+        claim_id: "C6"
+        assessment: "insufficient-evidence"
+        consequence: "high"
+        evidence_ids: ["EV-04", "EV-08"]
+        justification: "Scripted double. There is no treatment history or management objective (EV-08), and a fall in counts (EV-04) does not show that thinning would restore seedlings."
+        missing_evidence: ["Stand-level treatment history", "Management objectives for the stands"]
+        suggested_action: "Do not recommend a treatment until stand history and objectives are known."
+  - reviewer: "forest-operations"
+    round: "first-pass"
+    tools_executed: []
+    recommended_checks: []
+    findings:
+      - finding_id: "O1"
+        claim_id: "C6"
+        assessment: "insufficient-evidence"
+        consequence: "high"
+        evidence_ids: ["EV-08", "EV-42"]
+        justification: "Scripted double, written to cite a record that does not exist (EV-42) so that the demonstration shows the rejection."
+  - reviewer: "forest-operations"
+    round: "first-pass"
+    tools_executed: []
+    recommended_checks:
+      - "Obtain a local cost, access and market assessment for the proposed thinning."
+    findings:
+      - finding_id: "O1"
+        claim_id: "C6"
+        assessment: "insufficient-evidence"
+        consequence: "high"
+        evidence_ids: ["EV-08"]
+        justification: "Scripted double, from the perspective of a forest products business. No cost, access or market assessment exists (EV-08), so profitability cannot be judged, and this perspective cannot show whether seedlings would recover."
+        missing_evidence: ["A local cost assessment", "An access assessment", "A market assessment"]
+  - reviewer: "forest-ecologist"
+    round: "follow-up"
+    tools_executed: []
+    recommended_checks: []
+    findings:
+      - finding_id: "E1"
+        claim_id: "C3"
+        assessment: "insufficient-evidence"
+        consequence: "high"
+        evidence_ids: ["EV-04", "EV-07"]
+        justification: "Scripted double, revised in the follow-up. Stems were not tagged (EV-07), so the lower count cannot separate mortality from reduced ingrowth; the first-pass support is withdrawn."
+        missing_evidence: ["Records that follow individual stems between visits"]
+  - reviewer: "tree-biologist"
+    round: "follow-up"
+    tools_executed: []
+    recommended_checks: []
+    findings:
+      - finding_id: "T1"
+        claim_id: "C3"
+        assessment: "insufficient-evidence"
+        consequence: "high"
+        evidence_ids: ["EV-04", "EV-07"]
+        justification: "Scripted double, unchanged in the follow-up. Counts without tagged stems (EV-07) cannot show a change in survival."
+        missing_evidence: ["Records that follow individual stems between visits"]

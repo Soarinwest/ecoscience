@@ -1,0 +1,93 @@
+format: "forest-review-case/1"
+case_id: "fixture.seedling-control-count-scope"
+case_version: "0.1.0"
+provenance:
+  kind: "invented"
+  statement: "Invented for the EcoScience ECO-AG-001A correction round (count-scope control). No real plots, places, traps or measurements."
+research_question: "Do the counts reported for the network's plots and for its seed traps add up, and which count claims do the records support?"
+intended_population: "The 120 plots and the 50 seed traps of the synthetic network."
+study_design: "Plots were enrolled once and were to be visited at two time points. Seed traps were deployed once and were later either recovered or recorded as lost. The plot tally and the trap tally share no counts."
+time_periods:
+  - id: "T1"
+    description: "First network visit, when the traps were deployed. Dates are not supplied."
+  - id: "T2"
+    description: "Second network visit, when the traps were collected. Dates are not supplied."
+decision_context: "The working group asks which of the reported counts can be used as stated."
+limitations:
+  - "Only the aggregate values in the evidence records are available."
+claims:
+  - id: "C1"
+    kind: "descriptive"
+    tags: ["count"]
+    text: "The network enrolled 120 plots: 80 were revisited and 40 were not."
+    partitions: ["P-1"]
+    counts: {plots.enrolled: 120, plots.revisited: 80, plots.not_revisited: 40}
+  - id: "C2"
+    kind: "descriptive"
+    tags: ["count"]
+    text: "Of the 50 seed traps deployed, 42 were recovered and 6 were lost."
+    partitions: ["P-2"]
+    counts: {traps.deployed: 50, traps.recovered: 42, traps.lost: 6}
+  - id: "C3"
+    kind: "descriptive"
+    tags: ["count"]
+    text: "Every enrolled plot and every deployed seed trap is accounted for."
+    partitions: ["P-1", "P-2"]
+  - id: "C4"
+    kind: "descriptive"
+    tags: ["count"]
+    text: "The network enrolled 120 plots, of which 90 were revisited."
+    partitions: ["P-1"]
+    counts: {plots.enrolled: 120, plots.revisited: 90}
+evidence:
+  - id: "EV-01"
+    title: "Network register"
+    category: "design.enrollment"
+    kind: "empirical"
+    source_id: "SRC-REGISTER"
+    shared: true
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "The synthetic network enrolled 120 plots."
+    facts:
+      plots.enrolled: 120
+  - id: "EV-02"
+    title: "Visit log summary"
+    category: "design.visits"
+    kind: "empirical"
+    source_id: "SRC-VISIT-LOG"
+    shared: true
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "Of the 120 enrolled plots, 80 were visited at both T1 and T2. The other 40 plots have no T2 visit. No plot is in both groups."
+    facts:
+      plots.revisited: 80
+      plots.not_revisited: 40
+  - id: "EV-03"
+    title: "Trap deployment sheet"
+    category: "design.traps"
+    kind: "empirical"
+    source_id: "SRC-TRAP-DEPLOYMENT"
+    shared: true
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "At T1, 50 seed traps were deployed across the network."
+    facts:
+      traps.deployed: 50
+  - id: "EV-04"
+    title: "Trap collection sheet"
+    category: "design.traps"
+    kind: "empirical"
+    source_id: "SRC-TRAP-COLLECTION"
+    shared: true
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "At T2, 42 seed traps were recovered and 6 were recorded as lost. Every deployed trap was to be either recovered or recorded as lost."
+    facts:
+      traps.recovered: 42
+      traps.lost: 6
+unavailable_evidence: []
+partitions:
+  - id: "P-1"
+    whole: "plots.enrolled"
+    parts: ["plots.revisited", "plots.not_revisited"]
+  - id: "P-2"
+    whole: "traps.deployed"
+    parts: ["traps.recovered", "traps.lost"]
+comparisons: []

@@ -1,0 +1,35 @@
+format: "forest-review-profile/1"
+id: "forest-ecologist"
+version: "0.1.0"
+title: "Forest ecologist"
+expertise: "forest-specific"
+scope: "Community composition, succession, disturbance and competing ecological mechanisms."
+task: "Evaluate whether the observed size classes and counts support the ecological claims assigned to you, including any forecast of canopy composition, and name competing mechanisms."
+selection_triggers: ["recruitment", "canopy-forecast", "succession", "disturbance", "community-composition"]
+applicable_questions:
+  - "Do counts of small stems at two visits support a forecast of canopy composition?"
+  - "Which ecological mechanisms could produce the observed change?"
+  - "Which observations would distinguish those mechanisms?"
+evidence_categories: ["measurement", "demography"]
+evidence_requirements:
+  - when_tag: "canopy-forecast"
+    categories: ["size-class-transitions"]
+    why: "A canopy forecast needs observed movement of stems between size classes."
+  - when_tag: "recruitment"
+    categories: ["size-class-transitions", "reproductive-origin"]
+    why: "Recruitment needs observed entry into a size class and, where it matters, the origin of new stems."
+permitted_operations:
+  - "Read this packet."
+  - "Use the deterministic check results in this packet."
+checklist:
+  - "State what the observed size classes can and cannot show."
+  - "List competing mechanisms for the observed change."
+  - "Say which observations would distinguish between them."
+overreach_examples:
+  - "Forecasting canopy composition from two counts of small stems."
+  - "Inferring survival or recruitment rates from stem counts alone."
+  - "Estimating the cost of a treatment."
+escalation_triggers:
+  - "A forecast that depends on transitions nobody measured."
+  - "A mechanism asserted without observations that distinguish it from alternatives."
+known_limitation: "Cannot establish individual survival or treatment cost, and works only from the records in the packet."

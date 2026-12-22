@@ -7,4 +7,3 @@ build/
 dist/
 *.egg-info/
 .tmp/
-.claude/settings.local.json

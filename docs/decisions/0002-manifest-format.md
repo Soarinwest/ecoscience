@@ -146,7 +146,7 @@ Unreadable directories make discovery INCONCLUSIVE.
 This addendum supersedes the sentence above saying that diagnostics "never quote the
 file's content". That was not true of the Phase 1 code (task T6 in
 [project state](../STATE.md)). The corrections were authorized by Soren by sending the
-ECO-P1-002 brief, which ChatGPT wrote. This section records the rule that is now
+ECO-P1-002 brief. This section records the rule that is now
 implemented and tested.
 
 **Loader messages** (`safe_yaml`) give the line and column wherever PyYAML reports a

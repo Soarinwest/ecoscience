@@ -1,0 +1,160 @@
+format: "forest-review-case/1"
+case_id: "fixture.seedling-network"
+case_version: "0.1.0"
+provenance:
+  kind: "invented"
+  statement: "Invented for the EcoScience ECO-AG-001 pilot. No real plots, places, species or measurements."
+research_question: "What do the network's counts of qualifying stems show about change between the two visits, and which follow-on conclusions do the records support?"
+intended_population: "Forest land in the region that the 120-plot synthetic network was enrolled to represent."
+study_design: "Plots were enrolled once and were to be visited at two time points. Counts of qualifying stems are summarized as unweighted plot means. A separate three-visit plot, outside the network, is described in its own record."
+time_periods:
+  - id: "T1"
+    description: "First network visit. Dates are not supplied."
+  - id: "T2"
+    description: "Second network visit. Dates are not supplied."
+  - id: "Y2019"
+    description: "First visit to the separate three-visit plot."
+  - id: "Y2020"
+    description: "Second visit to the separate three-visit plot."
+  - id: "Y2021"
+    description: "Third visit to the separate three-visit plot."
+decision_context: "A regional working group will use the review when deciding whether to recommend a commercial thinning intended to restore seedling numbers."
+limitations:
+  - "Only the aggregate values in the evidence records are available."
+claims:
+  - id: "C1"
+    kind: "descriptive"
+    tags: ["matched-subset", "arithmetic"]
+    text: "Across the 60 plots that used the same qualifying-stem threshold at both visits, the unweighted mean number of qualifying stems per plot fell from 50 at T1 to 40 at T2, a relative difference of -20%."
+    states:
+      - comparison: "CMP-1"
+        relative_change_percent: -20
+  - id: "C2"
+    kind: "inferential"
+    tags: ["population-inference"]
+    text: "Seedling numbers declined by about 20% across the region the network represents."
+  - id: "C3"
+    kind: "inferential"
+    tags: ["survival", "recruitment"]
+    text: "Seedling survival fell between the two visits, so fewer seedlings are recruiting into larger size classes."
+  - id: "C4"
+    kind: "forecast"
+    tags: ["canopy-forecast", "life-stage-transition"]
+    text: "Because small stems declined, the future canopy will be composed of different species than the current canopy."
+  - id: "C5"
+    kind: "inferential"
+    tags: ["dependence"]
+    text: "In the separate plot observed in 2019, 2020 and 2021, the change from 2019 to 2020 and the change from 2020 to 2021 are two independent replicates of change."
+  - id: "C6"
+    kind: "recommendation"
+    tags: ["treatment-recommendation", "commercial-feasibility"]
+    text: "A commercial thinning applied across the network would be profitable and would restore seedling numbers."
+evidence:
+  - id: "EV-01"
+    title: "Network register"
+    category: "design.enrollment"
+    kind: "empirical"
+    source_id: "SRC-REGISTER"
+    shared: true
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "The synthetic network enrolled 120 plots."
+    facts:
+      plots.enrolled: 120
+  - id: "EV-02"
+    title: "Visit log summary"
+    category: "design.visits"
+    kind: "empirical"
+    source_id: "SRC-VISIT-LOG"
+    shared: true
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "Of the 120 enrolled plots, 80 were visited at both T1 and T2. The other 40 plots have no T2 visit. No plot is in both groups."
+    facts:
+      plots.revisited: 80
+      plots.not_revisited: 40
+  - id: "EV-03"
+    title: "Protocol log"
+    category: "protocol.threshold"
+    kind: "empirical"
+    source_id: "SRC-PROTOCOL-LOG"
+    shared: true
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "At T1, every plot counted stems at least 15 cm tall. At T2, 60 of the 80 revisited plots again counted stems at least 15 cm tall, and the other 20 counted stems at least 30 cm tall. Each revisited plot is in exactly one of these two groups."
+    facts:
+      plots.same_threshold: 60
+      plots.changed_threshold: 20
+      threshold_cm.t1.same_threshold: 15
+      threshold_cm.t2.same_threshold: 15
+      threshold_cm.t1.changed_threshold: 15
+      threshold_cm.t2.changed_threshold: 30
+  - id: "EV-04"
+    title: "Tabulation of the 60 same-threshold plots"
+    category: "measurement.subset-summary"
+    kind: "empirical"
+    source_id: "SRC-TABULATION"
+    shared: true
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "For the 60 plots that used the same threshold at both visits, the sampled area was the same at both visits and every plot has a complete count at both visits. The unweighted mean number of qualifying stems per plot was 50 at T1 and 40 at T2. Plot-level values, variances and raw observations are not available. The 20 plots whose threshold changed are not tabulated."
+    facts:
+      mean_stems.t1.same_threshold: 50
+      mean_stems.t2.same_threshold: 40
+  - id: "EV-05"
+    title: "Design summary"
+    category: "design.weights"
+    kind: "empirical"
+    source_id: "SRC-DESIGN"
+    shared: false
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "No regional inclusion weights and no nonresponse assessment have been produced for the network."
+  - id: "EV-06"
+    title: "Draft analysis of a separate three-visit plot"
+    category: "analysis.illustration"
+    kind: "empirical"
+    source_id: "SRC-DRAFT-ANALYSIS"
+    shared: false
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "This plot is not part of the 120-plot network. It was observed in 2019, 2020 and 2021. A draft analysis treats the change from 2019 to 2020 and the change from 2020 to 2021 as two independent replicates because they correspond to two intervals. No counts for this plot are included in this case."
+  - id: "EV-07"
+    title: "Data inventory: stems"
+    category: "demography.inventory"
+    kind: "empirical"
+    source_id: "SRC-DATA-INVENTORY"
+    shared: false
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "Stems were counted, not tagged, so individual stems cannot be followed between visits. Reproductive origin was not recorded. No seedling-to-sapling transitions were measured."
+  - id: "EV-08"
+    title: "Data inventory: management and operations"
+    category: "management.inventory"
+    kind: "empirical"
+    source_id: "SRC-DATA-INVENTORY"
+    shared: false
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "No stand-level treatment history and no management objectives are recorded for the network plots. No local cost, access or market assessment has been made."
+unavailable_evidence:
+  - {category: "inclusion-weights", description: "Regional inclusion weights for the enrolled plots.", documented_by: "EV-05"}
+  - {category: "nonresponse-assessment", description: "An assessment of the 40 plots without a second visit.", documented_by: "EV-05"}
+  - {category: "plot-level-variance", description: "Plot-level values or their variance.", documented_by: "EV-04"}
+  - {category: "raw-observations", description: "Raw stem observations.", documented_by: "EV-04"}
+  - {category: "changed-plot-counts", description: "Counts for the 20 plots whose threshold changed.", documented_by: "EV-04"}
+  - {category: "individual-stem-tracking", description: "Records that follow individual stems between visits.", documented_by: "EV-07"}
+  - {category: "reproductive-origin", description: "The recorded origin of stems.", documented_by: "EV-07"}
+  - {category: "size-class-transitions", description: "Measured transitions from seedling to sapling.", documented_by: "EV-07"}
+  - {category: "treatment-history", description: "Stand-level treatment history.", documented_by: "EV-08"}
+  - {category: "management-objectives", description: "Management objectives for the stands.", documented_by: "EV-08"}
+  - {category: "local-cost", description: "A local cost assessment.", documented_by: "EV-08"}
+  - {category: "access", description: "An access assessment.", documented_by: "EV-08"}
+  - {category: "markets", description: "A market assessment.", documented_by: "EV-08"}
+partitions:
+  - id: "P-1"
+    whole: "plots.enrolled"
+    parts: ["plots.revisited", "plots.not_revisited"]
+  - id: "P-2"
+    whole: "plots.revisited"
+    parts: ["plots.same_threshold", "plots.changed_threshold"]
+comparisons:
+  - id: "CMP-1"
+    quantity: "Unweighted mean qualifying stems per plot in the plots that used the same threshold at both visits."
+    baseline: "mean_stems.t1.same_threshold"
+    follow_up: "mean_stems.t2.same_threshold"
+    plots: "plots.same_threshold"
+    same_value:
+      - ["threshold_cm.t1.same_threshold", "threshold_cm.t2.same_threshold"]

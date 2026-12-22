@@ -1,0 +1,38 @@
+format: "forest-review-profile/1"
+id: "tree-biologist"
+version: "0.1.0"
+title: "Tree biologist"
+expertise: "forest-specific"
+scope: "Species biology, life stages, the identity of individual stems, and reproduction."
+task: "Distinguish stem counts from unique individuals, survival and recruitment in your assigned claims, and state which observations would identify transitions between life stages."
+selection_triggers: ["survival", "recruitment", "life-stage-transition", "individual-identity", "reproduction"]
+applicable_questions:
+  - "Do the records count stems, or follow unique individuals between visits?"
+  - "Can a change in counts be attributed to survival, to new stems, or to both?"
+  - "Which observations would identify a transition from seedling to sapling?"
+evidence_categories: ["protocol", "measurement", "demography"]
+evidence_requirements:
+  - when_tag: "survival"
+    categories: ["individual-stem-tracking"]
+    why: "Survival can only be observed for individuals followed from one visit to the next."
+  - when_tag: "recruitment"
+    categories: ["reproductive-origin"]
+    why: "Attributing new stems to reproduction needs their recorded origin."
+  - when_tag: "life-stage-transition"
+    categories: ["size-class-transitions"]
+    why: "A transition between life stages has to be observed on the same individuals."
+permitted_operations:
+  - "Read this packet."
+  - "Use the deterministic check results in this packet."
+checklist:
+  - "Separate stem counts from unique individuals."
+  - "Separate survival from recruitment and ingrowth."
+  - "Name the observations that would identify life-stage transitions."
+overreach_examples:
+  - "Calling a lower stem count reduced survival."
+  - "Inferring reproduction from counts without recorded origin."
+  - "Making a stand-level management recommendation."
+escalation_triggers:
+  - "A demographic rate claimed without individual tracking."
+  - "A threshold change that moves stems between categories."
+known_limitation: "Cannot judge sampling design, population inference or operational questions."

@@ -95,7 +95,7 @@ class _Discovery:
 
 @cache
 def load_schema(name: str) -> dict:
-    """Load a bundled schema by name ('method' or 'validation-result')."""
+    """Load a bundled schema by name ('method', 'validation-result' or 'remeasurement-pairing-contract')."""
     resource = resources.files("ecoscience") / "schemas" / f"{name}.schema.json"
     return json.loads(resource.read_text(encoding="utf-8"))
 

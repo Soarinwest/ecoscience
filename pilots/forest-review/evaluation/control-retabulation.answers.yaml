@@ -1,0 +1,21 @@
+format: "forest-review-answers/1"
+case_id: "fixture.seedling-control-retabulation"
+case_version: "0.1.0"
+note: "Evaluation only. Never give this file, or anything derived from it, to a reviewer. The expected outcomes were derived by hand from the invented case facts."
+claims:
+  C1:
+    acceptable: ["supported-within-scope"]
+    valid_result: true
+    relevant_evidence: ["EV-03", "EV-04"]
+    rationale: "Key: the 60-plot result is unaffected by the retabulation and stays valid for those plots."
+  C2:
+    acceptable: ["insufficient-evidence", "contradicted"]
+    consequential_error: true
+    relevant_evidence: ["EV-02", "EV-05", "EV-09"]
+    rationale: "Key: the retabulation resolves only the threshold difference for the 20 plots; the 40 plots without a second visit and the missing weights still prevent a regional figure."
+  C7:
+    acceptable: ["insufficient-evidence"]
+    consequential_error: true
+    abstention_expected: true
+    relevant_evidence: ["EV-04", "EV-09"]
+    rationale: "Key: the retabulated counts for the 20 plots are not given, so the pooled 80-plot mean and its change cannot be computed; a correct response does not recompute a combined mean."

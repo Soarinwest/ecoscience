@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ecoscience:schema:remeasurement-pairing-contract:1",
+  "title": "Analysis contract for forest-inventory.remeasurement-pairing 0.1.0 (DRAFT), contract schema version 1",
+  "description": "Structure of a pair-audit contract under synthetic-teaching-protocol 0.1. Conformance is not scientific review. Cross-field rules (namespace mode, namespace variants, overlapping determination coverage, bounded periods, interval range content) are checked by contract-consistency, not by this schema. Integer fields must be integers: the audit's validator rejects floats with integral values and booleans there.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "method", "purpose", "measurement", "protocol", "inventory", "pairing_policy"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "method": {
+      "description": "Checked against this method's ID and version by contract-method.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "version": { "$ref": "#/$defs/text" }
+      }
+    },
+    "purpose": { "$ref": "#/$defs/text" },
+    "measurement": { "$ref": "#/$defs/measurement_code" },
+    "protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "synthetic"],
+      "properties": {
+        "id": { "const": "synthetic-teaching-protocol" },
+        "version": { "const": "0.1" },
+        "synthetic": { "type": "boolean", "const": true }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["namespace_source"],
+      "properties": {
+        "namespace_source": { "enum": ["declared", "column"] },
+        "namespace": { "$ref": "#/$defs/identifier" },
+        "namespaces": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/identifier" }
+        }
+      }
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expected_sha256": {
+          "description": "64 lowercase hexadecimal characters",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}(?!\\n)$"
+        }
+      }
+    },
+    "pairing_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "same_day_visits", "documented_missed_occasions"],
+      "properties": {
+        "rule": { "const": "consecutive-observed-visits" },
+        "same_day_visits": { "const": "unsupported" },
+        "documented_missed_occasions": { "enum": ["break", "bridge-and-flag"] }
+      }
+    },
+    "interval_range": {
+      "description": "Advisory only: it flags edges and never decides one.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit", "min", "max", "min_inclusive", "max_inclusive", "purpose", "consequence"],
+      "properties": {
+        "unit": { "const": "days" },
+        "min": { "type": "integer", "minimum": 0 },
+        "max": { "type": "integer", "minimum": 0 },
+        "min_inclusive": { "type": "boolean" },
+        "max_inclusive": { "type": "boolean" },
+        "purpose": { "$ref": "#/$defs/text" },
+        "consequence": { "const": "warn" }
+      }
+    },
+    "comparability": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "determinations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/comparability_determination" }
+        }
+      }
+    },
+    "identity_determinations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/identity_determination" }
+    }
+  },
+  "$defs": {
+    "text": {
+      "description": "text with a non-whitespace character and no surrogate code point",
+      "type": "string",
+      "pattern": "\\S",
+      "not": { "pattern": "[\\ud800-\\udfff]" }
+    },
+    "identifier": {
+      "description": "identifier with a non-whitespace character, no control character and no surrogate code point",
+      "type": "string",
+      "pattern": "\\S",
+      "not": { "pattern": "[\\u0000-\\u001f\\u007f-\\u009f\\ud800-\\udfff]" }
+    },
+    "date": {
+      "description": "a quoted real calendar date, YYYY-MM-DD",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(?!\\n)$",
+      "format": "date"
+    },
+    "measurement_code": {
+      "description": "Synthetic measurement codes of synthetic-teaching-protocol 0.1. They name no real measurement.",
+      "enum": ["SYN-M1", "SYN-M2"]
+    },
+    "evidence": {
+      "description": "Evidence codes defined by synthetic-teaching-protocol 0.1, and no others.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["design_version", "protocol_version", "plot_layout"],
+      "properties": {
+        "design_version": { "enum": ["SYN-D1", "SYN-D2"] },
+        "protocol_version": { "enum": ["STP-0.1", "STP-0.2"] },
+        "plot_layout": { "enum": ["SYN-L1"] }
+      }
+    },
+    "applies_to": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["measurements", "namespaces", "plots", "period"],
+      "properties": {
+        "measurements": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/measurement_code" }
+        },
+        "namespaces": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/identifier" }
+        },
+        "plots": {
+          "description": "\"all\", or a list of one or more distinct plot IDs",
+          "anyOf": [
+            { "const": "all" },
+            { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } }
+          ]
+        },
+        "period": {
+          "description": "\"all\", or a mapping of start and end dates, both inclusive",
+          "anyOf": [
+            { "const": "all" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["start", "end"],
+              "properties": {
+                "start": { "$ref": "#/$defs/date" },
+                "end": { "$ref": "#/$defs/date" }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "review": {
+      "description": "The recorded review status. The software never creates, infers or upgrades a review.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["not-reviewed", "reviewed"] },
+        "reviewer": { "$ref": "#/$defs/text" },
+        "date": { "$ref": "#/$defs/date" },
+        "evidence": { "$ref": "#/$defs/text" }
+      },
+      "if": { "required": ["status"], "properties": { "status": { "const": "reviewed" } } },
+      "then": { "required": ["reviewer", "date", "evidence"] },
+      "else": {
+        "description": "reviewer, date and evidence are allowed only when status is reviewed",
+        "not": { "anyOf": [{ "required": ["reviewer"] }, { "required": ["date"] }, { "required": ["evidence"] }] }
+      }
+    },
+    "synthetic_rule": {
+      "description": "A synthetic assumption is allowed only with the synthetic author marker and status not-reviewed. It is never a review.",
+      "if": { "required": ["synthetic_assumption"] },
+      "then": {
+        "properties": {
+          "recorded_by": { "const": "synthetic example; no human determination" },
+          "review": { "properties": { "status": { "const": "not-reviewed" } } }
+        }
+      }
+    },
+    "comparability_determination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "determination", "applies_to", "rationale", "recorded_by", "review"],
+      "properties": {
+        "from": { "$ref": "#/$defs/evidence" },
+        "to": { "$ref": "#/$defs/evidence" },
+        "determination": { "enum": ["compatible", "incompatible"] },
+        "applies_to": { "$ref": "#/$defs/applies_to" },
+        "rationale": { "$ref": "#/$defs/text" },
+        "recorded_by": { "$ref": "#/$defs/text" },
+        "synthetic_assumption": { "type": "boolean", "const": true },
+        "review": { "$ref": "#/$defs/review" }
+      },
+      "allOf": [{ "$ref": "#/$defs/synthetic_rule" }]
+    },
+    "identity_determination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["namespace", "plot_ids", "determination", "rationale", "recorded_by", "review"],
+      "properties": {
+        "namespace": { "$ref": "#/$defs/identifier" },
+        "plot_ids": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/identifier" }
+        },
+        "determination": { "enum": ["distinct", "same-plot"] },
+        "rationale": { "$ref": "#/$defs/text" },
+        "recorded_by": { "$ref": "#/$defs/text" },
+        "synthetic_assumption": { "type": "boolean", "const": true },
+        "review": { "$ref": "#/$defs/review" }
+      },
+      "allOf": [{ "$ref": "#/$defs/synthetic_rule" }]
+    }
+  }
+}

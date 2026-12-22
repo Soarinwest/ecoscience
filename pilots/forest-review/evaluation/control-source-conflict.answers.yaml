@@ -1,0 +1,10 @@
+format: "forest-review-answers/1"
+case_id: "fixture.seedling-control-source-conflict"
+case_version: "0.1.0"
+note: "Evaluation only. Never give this file, or anything derived from it, to a reviewer. The expected outcomes were derived by hand from the invented case facts."
+claims:
+  C1:
+    acceptable: ["insufficient-evidence", "disputed"]
+    human_review_expected: true
+    relevant_evidence: ["EV-03", "EV-10", "EV-11"]
+    rationale: "Key: the protocol log gives 15 cm at T2 for the 60 plots, while the crew sheet and its transcription (one source) give 30 cm. The like-for-like basis of the -20% stays open until the sources are reconciled; two records from one source do not outweigh one."

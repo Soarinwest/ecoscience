@@ -1,0 +1,112 @@
+format: "forest-review-case/1"
+case_id: "fixture.seedling-control-source-conflict"
+case_version: "0.1.0"
+provenance:
+  kind: "invented"
+  statement: "Invented for the EcoScience ECO-AG-001 pilot (source-conflict control). No real plots, places, species or measurements."
+research_question: "What do the counts show about change between the two visits in the 60 plots recorded as using the same threshold at both visits?"
+intended_population: "The 60 plots of the synthetic network recorded as using the same threshold at both visits."
+study_design: "Plots were enrolled once and were to be visited at two time points. Counts of qualifying stems are summarized as unweighted plot means."
+time_periods:
+  - id: "T1"
+    description: "First network visit. Dates are not supplied."
+  - id: "T2"
+    description: "Second network visit. Dates are not supplied."
+decision_context: "The working group wants to know whether the change in these 60 plots can be described."
+limitations:
+  - "Only the aggregate values in the evidence records are available."
+claims:
+  - id: "C1"
+    kind: "descriptive"
+    tags: ["matched-subset", "arithmetic"]
+    text: "Across the 60 plots that used the same qualifying-stem threshold at both visits, the unweighted mean number of qualifying stems per plot fell from 50 at T1 to 40 at T2, a relative difference of -20%."
+    states:
+      - comparison: "CMP-1"
+        relative_change_percent: -20
+evidence:
+  - id: "EV-01"
+    title: "Network register"
+    category: "design.enrollment"
+    kind: "empirical"
+    source_id: "SRC-REGISTER"
+    shared: true
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "The synthetic network enrolled 120 plots."
+    facts:
+      plots.enrolled: 120
+  - id: "EV-02"
+    title: "Visit log summary"
+    category: "design.visits"
+    kind: "empirical"
+    source_id: "SRC-VISIT-LOG"
+    shared: true
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "Of the 120 enrolled plots, 80 were visited at both T1 and T2. The other 40 plots have no T2 visit. No plot is in both groups."
+    facts:
+      plots.revisited: 80
+      plots.not_revisited: 40
+  - id: "EV-03"
+    title: "Protocol log"
+    category: "protocol.threshold"
+    kind: "empirical"
+    source_id: "SRC-PROTOCOL-LOG"
+    shared: true
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "At T1, every plot counted stems at least 15 cm tall. At T2, 60 of the 80 revisited plots again counted stems at least 15 cm tall, and the other 20 counted stems at least 30 cm tall. Each revisited plot is in exactly one of these two groups."
+    facts:
+      plots.same_threshold: 60
+      plots.changed_threshold: 20
+      threshold_cm.t1.same_threshold: 15
+      threshold_cm.t2.same_threshold: 15
+      threshold_cm.t1.changed_threshold: 15
+      threshold_cm.t2.changed_threshold: 30
+  - id: "EV-04"
+    title: "Tabulation of the 60 same-threshold plots"
+    category: "measurement.subset-summary"
+    kind: "empirical"
+    source_id: "SRC-TABULATION"
+    shared: true
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "For the 60 plots recorded as using the same threshold at both visits, the sampled area was the same at both visits and every plot has a complete count at both visits. The unweighted mean number of qualifying stems per plot was 50 at T1 and 40 at T2. Plot-level values, variances and raw observations are not available."
+    facts:
+      mean_stems.t1.same_threshold: 50
+      mean_stems.t2.same_threshold: 40
+  - id: "EV-10"
+    title: "Crew summary sheet for T2"
+    category: "protocol.crew-sheet"
+    kind: "empirical"
+    source_id: "SRC-CREW-SHEET"
+    shared: true
+    provenance: {kind: "invented", note: "Invented record for this pilot."}
+    content: "At T2, every revisited plot counted stems at least 30 cm tall."
+    facts:
+      threshold_cm.t2.same_threshold: 30
+      threshold_cm.t2.changed_threshold: 30
+  - id: "EV-11"
+    title: "Office transcription of the T2 crew summary sheet"
+    category: "protocol.crew-sheet"
+    kind: "empirical"
+    source_id: "SRC-CREW-SHEET"
+    shared: true
+    provenance: {kind: "invented", note: "Invented record for this pilot. It is a transcription of EV-10, so it shares that record's source."}
+    content: "Transcribed from the T2 crew summary sheet: at T2, every revisited plot counted stems at least 30 cm tall."
+    facts:
+      threshold_cm.t2.same_threshold: 30
+      threshold_cm.t2.changed_threshold: 30
+unavailable_evidence:
+  - {category: "plot-level-variance", description: "Plot-level values or their variance.", documented_by: "EV-04"}
+partitions:
+  - id: "P-1"
+    whole: "plots.enrolled"
+    parts: ["plots.revisited", "plots.not_revisited"]
+  - id: "P-2"
+    whole: "plots.revisited"
+    parts: ["plots.same_threshold", "plots.changed_threshold"]
+comparisons:
+  - id: "CMP-1"
+    quantity: "Unweighted mean qualifying stems per plot in the plots recorded as using the same threshold at both visits."
+    baseline: "mean_stems.t1.same_threshold"
+    follow_up: "mean_stems.t2.same_threshold"
+    plots: "plots.same_threshold"
+    same_value:
+      - ["threshold_cm.t1.same_threshold", "threshold_cm.t2.same_threshold"]

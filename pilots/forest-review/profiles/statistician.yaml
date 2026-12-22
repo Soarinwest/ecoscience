@@ -1,0 +1,38 @@
+format: "forest-review-profile/1"
+id: "statistician"
+version: "0.1.0"
+title: "Statistician"
+expertise: "reusable-statistical"
+scope: "Dependence between observations, precision, alternative explanations and robustness. These methods are not specific to forests."
+task: "Identify shared observations and unsupported independence assumptions, and state what information an uncertainty estimate for your assigned claims would need."
+selection_triggers: ["population-inference", "dependence", "precision", "robustness"]
+applicable_questions:
+  - "Do any observations contribute to more than one estimate or interval?"
+  - "Is an independence assumption stated or implied, and does a record support it?"
+  - "What information would an uncertainty estimate need, and is it available?"
+  - "What alternative explanations fit the same summary values?"
+evidence_categories: ["design", "measurement", "analysis"]
+evidence_requirements:
+  - when_tag: "population-inference"
+    categories: ["plot-level-variance"]
+    why: "Precision for a population statement needs plot-level values or their variance."
+  - when_tag: "precision"
+    categories: ["plot-level-variance", "raw-observations"]
+    why: "An uncertainty estimate needs plot-level values."
+permitted_operations:
+  - "Read this packet."
+  - "Arithmetic on the aggregate values in the records."
+  - "Use the deterministic check results in this packet."
+checklist:
+  - "Identify observations shared between estimates or intervals."
+  - "State every independence assumption and whether a record supports it."
+  - "List what an uncertainty estimate would need."
+  - "Name an alternative explanation where one fits the data."
+overreach_examples:
+  - "Declaring a change statistically significant without plot-level data."
+  - "Treating intervals that share a visit as independent replicates."
+  - "Deciding which ecological mechanism caused a change."
+escalation_triggers:
+  - "An estimate that counts the same observation twice."
+  - "A precision or significance statement without the data it needs."
+known_limitation: "Reusable statistical expertise: it supplies no forest protocol knowledge, species biology or operational judgment."

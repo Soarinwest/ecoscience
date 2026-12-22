@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ecoscience:pilot:forest-review:profile:1",
+  "title": "Forest review pilot reviewer profile, format forest-review-profile/1",
+  "description": "An area of inquiry with a concrete task. A profile confers no credentials.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "id", "version", "title", "expertise", "scope", "task", "selection_triggers",
+               "applicable_questions", "evidence_categories", "evidence_requirements", "permitted_operations",
+               "checklist", "overreach_examples", "escalation_triggers", "known_limitation"],
+  "properties": {
+    "format": {"const": "forest-review-profile/1"},
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "title": {"$ref": "#/$defs/text"},
+    "expertise": {
+      "description": "reusable-statistical: transfers to any field; forest-specific: depends on forest protocols or practice.",
+      "enum": ["reusable-statistical", "forest-specific"]
+    },
+    "perspective": {"$ref": "#/$defs/text"},
+    "scope": {"$ref": "#/$defs/text"},
+    "task": {"$ref": "#/$defs/text"},
+    "selection_triggers": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/tag"}},
+    "applicable_questions": {"$ref": "#/$defs/texts"},
+    "evidence_categories": {
+      "description": "Record categories (prefixes) this reviewer receives in addition to shared records.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"}
+    },
+    "evidence_requirements": {
+      "description": "Evidence this reviewer needs when a claim carries the tag; unavailable categories are reported for that claim.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["when_tag", "categories", "why"],
+        "properties": {
+          "when_tag": {"$ref": "#/$defs/tag"},
+          "categories": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/tag"}},
+          "why": {"$ref": "#/$defs/text"}
+        }
+      }
+    },
+    "permitted_operations": {"$ref": "#/$defs/texts"},
+    "checklist": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/text"}},
+    "overreach_examples": {"$ref": "#/$defs/texts"},
+    "escalation_triggers": {"$ref": "#/$defs/texts"},
+    "known_limitation": {"$ref": "#/$defs/text"}
+  },
+  "$defs": {
+    "tag": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+    "text": {"type": "string", "minLength": 1, "maxLength": 600, "pattern": "\\S"},
+    "texts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}}
+  }
+}

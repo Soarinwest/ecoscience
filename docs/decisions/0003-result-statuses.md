@@ -110,7 +110,7 @@ matching review record exists, but not that the review took place or was adequat
 
 ## Addendum, 2026-12-19 (ECO-P1-002): empty registries, filesystem errors, output failures
 
-Soren authorized these changes by sending the ECO-P1-002 brief, which ChatGPT wrote. They
+Soren authorized these changes by sending the ECO-P1-002 brief. They
 approve proposal 4 ("empty registry") and carry out decision 3 ("status and exit
 mapping"), both recorded in [project state](../STATE.md). Everything else in this record
 stands.

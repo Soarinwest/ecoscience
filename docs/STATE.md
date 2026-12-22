@@ -1,7 +1,7 @@
 # Project state
 
 A lightweight record of where the project stands. It is not a source of scientific
-specifications. Last updated 2026-12-19.
+specifications. Last updated 2026-12-22.
 
 ## Roadmap
 
@@ -9,17 +9,17 @@ specifications. Last updated 2026-12-19.
 | --- | --- | --- |
 | 0 | Repository and architecture assessment | Done. Its handoff preceded the approval of ECO-P1-001; there is no separate review record in this repository. |
 | 1 | Minimal foundation: registry, schemas, CLI, tests, ADRs (ECO-P1-001) | Implemented; handoff **provisionally accepted for scoping** (see Phase 1 close-out). Corrections (ECO-P1-002) implemented on 2026-12-19 and **awaiting review**. |
-| 2 | First scientific vertical slice: `forest-inventory.remeasurement-pairing` | Scoping only: a specification draft was written (ECO-P2-000) and is **awaiting review**. It stays out of the public repository until it is reviewed. Not approved, not implemented. |
+| 2 | First scientific vertical slice: `forest-inventory.remeasurement-pairing` | A specification draft was written (ECO-P2-000) and amended with a dated change log (ECO-P2-001). It stays out of the public repository until it is reviewed. ECO-P2-001 added an in-memory audit of synthetic data, with tests and an offline example, on 2026-12-21; it is **awaiting review**. ECO-P2-001A (2026-12-22) tightened one regression test and recorded the evidence. The method stays DRAFT and is not registered. The output files and command are not started. |
 | 3 | Packaging, discovery, Agent Skills adapter, human-facing docs | Not started |
 | 4 | Additional methods, reference benchmarks, AI evaluations | Not started |
 | 5 | Optional: MCP, R, Quarto site, provenance export, CI, course material | Not started |
 
-Each phase starts only after explicit approval.
+Each phase starts only after explicit approval. Outside the phases, an experimental
+forest review pilot lives in `pilots/forest-review/` (see below).
 
 ## Approved task briefs
 
-- **ECO-P1-001 (Phase 1 foundation).** Approved by Soren on 2026-12-18 on
-  ChatGPT's recommendation.
+- **ECO-P1-001 (Phase 1 foundation).** Approved by Soren on 2026-12-18.
   - **Authorized:** project files under `ecoscience/`; a project-local Python 3.13
     venv; a one-time PyPI install of PyYAML, jsonschema, pytest, setuptools and
     their dependencies.
@@ -27,12 +27,12 @@ Each phase starts only after explicit approval.
     phases.
   - **Decisions:** D1–D4, recorded in ADRs 0001–0005.
 - **ECO-P2-000 (Phase 2 scoping, documentation only).** Authorized by Soren on
-  2026-12-18; the brief was written by ChatGPT.
+  2026-12-18.
   - **Authorized:** the method specification and updates to this file.
   - **Not authorized:** code, schema, test or environment changes; dependencies;
     network use; Git writes; an executable method package; implementing Phase 2.
   - **Also recorded:** the Phase 1 decisions and the proposal below.
-- **ECO-P1-002 (Phase 1 corrections).** Written by ChatGPT and sent by Soren on
+- **ECO-P1-002 (Phase 1 corrections).** Sent by Soren on
   2026-12-19. The brief states that sending it authorizes the local corrections it
   describes.
   - **Authorized:** tasks T4–T8 with regression tests; the README and fixture README
@@ -42,6 +42,40 @@ Each phase starts only after explicit approval.
     stays local and unedited.
   - **Also requested:** a review of the draft specification against a list of scientific
     recommendations, returned to Soren separately as proposals.
+- **ECO-P2-001 (Phase 2 computational core).** Sent by Soren on 2026-12-21. The brief
+  states that sending it authorizes the local work it describes.
+  - **Authorized:** amending the private draft specification with a dated change log,
+    keeping the original privately; an in-memory audit function with a packaged
+    contract schema and tests; a minimal offline example; this file.
+  - **Not authorized:** Git writes, publication, new dependencies, network or external
+    services, real data, changes to exclusions or the license, registering the method,
+    or the output and command work.
+  - **Not conferred:** scientific review, or validation of any real monitoring program.
+- **ECO-AG-001 (forest review pilot).** Sent by Soren on 2026-12-21.
+  - **Authorized:** a local pilot under `pilots/forest-review/` with invented cases,
+    reviewer profiles, deterministic checks, scripted test doubles and tests.
+  - **Not authorized:** network or model calls, external agents, installations,
+    private data, Git writes, attribution, deployment or license changes.
+  - **Not conferred:** the profiles describe areas of inquiry. They confer no
+    credentials, are not peer review and speak for no agency, industry or stakeholder.
+- **ECO-AG-001A (pilot corrections).** Sent by Soren on 2026-12-22. Sending it
+  authorized the narrow schema exception described under the pilot, corrections to
+  response collection and count checks, and the explicit pilot schema list in
+  `tests/test_packaging.py`. ADR 0001 and the project instructions are unchanged.
+- **ECO-P2-001A (pairing verification).** Sent by Soren on 2026-12-22. It approves the
+  two follow-ups proposed in the ECO-AG-001A handoff.
+  - **Authorized:** the refused-purpose test in `tests/test_pairing.py`; evidence and
+    outstanding items in this file; two decision notes returned to Soren privately.
+  - **Not authorized:** production or specification changes, Git writes,
+    installations, external agents, publication, changes to exclusions or the
+    license, or ECO-P2-002. The method stays DRAFT.
+- **ECO-AG-002 (first live forest review trial).** Sent by Soren on 2026-12-22. It
+  covers preparing and processing a manual trial of the pilot under
+  `pilots/forest-review/runs/` (git-ignored), with no changes to source, profiles,
+  cases, tests or evaluation files. Soren operates the reviewer sessions.
+- **Commit.** On 2026-12-22 Soren asked for the work so far to be committed: ECO-P2-001
+  and ECO-P2-001A, the pilot (ECO-AG-001 and ECO-AG-001A), and the earlier
+  documentation edits.
 
 ## Phase 1 close-out
 
@@ -280,26 +314,135 @@ The list below is the original record.
 ## Phase 2 specification (draft, not published)
 
 A draft specification for `forest-inventory.remeasurement-pairing` v0.1 was written
-in ECO-P2-000. It is a draft for review: not approved and not implemented. It stays
-out of the public repository until it has been reviewed. The method stays DRAFT, and
-no review is recorded.
+in ECO-P2-000. On 2026-12-21 it was amended under ECO-P2-001 with a dated change log,
+and the earlier text is kept privately. It is a draft for review and is not approved.
+It stays out of the public repository until it has been reviewed. The method stays
+DRAFT, and no review is recorded.
+
+## Phase 2 increment (ECO-P2-001, awaiting review)
+
+- **What exists.** `ecoscience.pairing.audit(contract, visits)` takes the analysis
+  contract and the visit CSV as bytes and returns typed results in memory:
+  - the 19 checks, with requirements fixed in the code (only `pair-interval-range` is
+    advisory);
+  - the outcome and exit code, with precedence 3 > 1 > 4 > 0;
+  - five ledgers: rows, visit identities, plots and namespaces, edges, and
+    determinations;
+  - the retained pairs eligible for export, at exit 0 only;
+  - three counts: unresolved edges that need a determination still awaiting review
+    (V), edges whose only open issue is review, and exploratory edges (E). They are
+    not computed at exit 3, or when the row checks never ran.
+
+  Parsing (`parse.py`), decisions (`decide.py`) and reconciliation (`reconcile.py`)
+  are separate modules in `src/ecoscience/pairing/`. The contract schema is in
+  `src/ecoscience/schemas/`. The function reads no data file and writes no file; it
+  loads only its packaged contract schema.
+- **Not done.** There is no command, file input, output file, report rendering or run
+  record. The method is not registered: `METHOD_CHECK_IDS` stays empty, and `list`
+  and `validate-packages` are unchanged.
+- **Decisions applied, in brief:**
+  - an interval range can only warn, never exclude;
+  - each contract names one synthetic measurement, and each comparability
+    determination has an explicit scope; overlapping coverage is rejected;
+  - a determination can decide an edge only when it is recorded as reviewed or is a
+    declared synthetic assumption. A determination awaiting review leaves the edge
+    unresolved, unless a rule that comes earlier in the decision order already blocks
+    or excludes it;
+  - each CSV record must be one physical line;
+  - a header name that matches a reserved column only after trimming spaces and
+    ignoring case is rejected;
+  - reconciliation checks the ledger structure as well as the count identities.
+- **Interpretation choices awaiting review.** These include:
+  - the name of the new flag `history-uncertain`, for edges of a plot whose visit
+    order is unresolved;
+  - counting in V the unresolved edges that need an `incompatible` or `same-plot`
+    determination awaiting review;
+  - keeping whole-file scope for unattributable rows.
+
+  The full list is in the private change log.
+- **Shared helper.** `results.blocking_outcome()` was factored out of
+  `results.decide()`, so the audit reuses the same precedence. `decide()` behaves as
+  before.
+- **Example.** `examples/pair_audit_demo.py` runs three synthetic cases (B01, B02 and
+  NB20) from inline data. It prints only fixed text, counts, edge ordinals and elapsed
+  days.
+- **Refused-purpose test (ECO-P2-001A).** The test for B21 now spies on both CSV
+  readers: the private instance that `read_visits` uses and the process-wide
+  `csv.reader`. It first checks that they are separate objects, so one patch cannot
+  hide the other. Each spy records a call before raising, so a call is seen even if
+  the audit swallows the error. The test also checks the rejection reason. The spies
+  see only calls made through those two names during this test. They cannot see a
+  reader bound before the test patches it, `_csv.reader` called directly, or parsing
+  by hand.
+- **Benchmark coverage.** The test table holds 111 hand-derived inputs (B and NB cases
+  and negative controls). These cases from the draft's NB01–NB53 have no test yet:
+  - deferred to the output and command work (ECO-P2-002): NB40 and NB45–NB53;
+  - deferred to later test work: NB03 (`bridge-and-flag` run), NB04, NB05, NB09–NB11,
+    NB13, NB15, NB24, NB25, NB27 (i), NB31 (runs i, ii and iv) and NB34.
+
+  NB33, NB44 and the runs of NB06–NB08 that relied on excluding out-of-range pairs
+  were superseded by the decision that an interval range only warns.
+- **Open items (ECO-P2-001A).**
+  - **CP-6, owner decision.** Should reports also give the exclusion-evidence figures
+    in runs that retain pairs? The draft gives them only when nothing is retained. The
+    ledgers keep the evidence in every run, and report rendering belongs to ECO-P2-002.
+    A decision note was returned privately.
+  - **Undeclared namespace.** Reconciliation compares the ledgers with each other but
+    never with the contract's declared namespaces. If all five ledgers were rewritten
+    consistently to an undeclared namespace after assembly, reconciliation would pass
+    and the run would exit 0 with its export eligible. No contract and visit file
+    reaches that state: a row with an undeclared namespace is `IDENTITY_INVALID` and
+    the run exits 1. This was probed with exact, case, space, full-width and
+    zero-width variants and with the 111 test inputs. So this is a limit of the
+    post-assembly integrity check, not an input defect. Namespace references are not
+    recomputed either. Proposed, not applied: pass the declared namespaces to
+    reconciliation, add one structural check and two regression tests.
+
+## Forest review pilot (experimental, outside the phases)
+
+- **What exists.** `pilots/forest-review/` is a local, file-based pilot for one
+  question: can independent reviewers with different scientific responsibilities find
+  consequential errors that one generalist misses? It prepares reviewer packets from
+  invented cases, runs deterministic checks, validates and reconciles responses, and
+  scores them against answer keys. Its README is the reference.
+- **Separate from the core.** No production code depends on it, and the root test suite
+  does not collect its tests. By a narrow exception authorized in ECO-AG-001A for this
+  pilot only, its three JSON Schemas and its offline checks live in the pilot folder,
+  outside `src/ecoscience/`. `tests/test_packaging.py` lists the three schemas
+  explicitly, and the package ships only the core's schemas. The exception ends when
+  the pilot is retired, and in any case before any production use.
+- **Status.** ECO-AG-001A corrected the ECO-AG-001 pilot: collection no longer depends
+  on arrival order, and count checks apply only to the claims that link them. Its
+  review accepted the handoff on 2026-12-22 on the reported results, without
+  re-running the code. Nothing in the pilot is scientifically validated, and its public
+  cases are development cases.
+- **Next.** ECO-AG-002 prepares a manual feasibility trial on the main case: one
+  generalist, one generalist with all checklists and six specialist sessions, each
+  mode under the same ceilings. Its runs stay in the git-ignored `runs/` folder. One
+  development case can show feasibility and cost only.
 
 ## Open questions
 
 1. **Phase 2 approval.** Approve, amend or reject the draft specification, and the
-   scope of ECO-P2-001.
+   scope of ECO-P2-001. *Updated 2026-12-21: ECO-P2-001 amended the draft and added
+   the in-memory audit. Open: review of that increment and its interpretation choices,
+   and the scope of the output and command work.*
 2. **Scientific questions.** The open questions listed in the draft specification.
 3. **Empty registry.** Approve or reject the `validate-packages` proposal (decision
    4). *Resolved 2026-12-19: approved and implemented in ECO-P1-002.*
 4. **Machine-readable invocation errors.** Should exit 2, and exit 3 outside the
    checks, also emit a JSON envelope? Today both write to stderr only.
 5. **License.** None has been selected.
+6. **Pairing decisions from ECO-P2-001A.** CP-6, and whether to adopt the proposed
+   namespace check in reconciliation (see the Phase 2 increment).
 
 ## Known limitations and defects
 
-- No scientific methods, checks, analysis contracts or run records exist yet. The
-  Phase 2 draft specification is a document only, and it is not published yet.
-  `registry.METHOD_CHECK_IDS` is empty, so any manifest `checks` reference fails.
+- No scientific method is registered, and no analysis command, report format or run
+  record exists. The in-memory pairing audit (Phase 2 increment above) handles
+  synthetic data only, is DRAFT and is not registered. The Phase 2 draft
+  specification is not published yet. `registry.METHOD_CHECK_IDS` is empty, so any
+  manifest `checks` reference fails.
 - **Visible identifiers.** By design, reports show paths relative to the registry root
   and identifiers from schema-valid manifests. The list is in the
   [ADR 0002](decisions/0002-manifest-format.md) addendum. Output is not confidential.
@@ -356,3 +499,12 @@ no review is recorded.
 | 2026-12-19 | `.\.venv\Scripts\python.exe -m pytest -q`, the command in the README | 310 passed, 3 skipped |
 | 2026-12-19 | The four commands under "Explore the synthetic packages" in the README | Exits 0, 0, 1 and 1, as the README states. The `invalid-mixed` validation reports `BLOCKED` with PASS 20, FAIL 7, INCONCLUSIVE 0, NOT_APPLICABLE 13, NOT_RUN 9, ERROR 0. The `good` row of `list` reads "no blocking findings" |
 | 2026-12-19 | Mutation check by a scratch script, not in the repository: 13 deliberate defects in the ECO-P1-002 changes, each run against the tests written for it | All 13 detected |
+| 2026-12-22 | Previously reported for ECO-P2-001 (handoff of 2026-12-22): a mutation check and a per-case comparison by scratch scripts, not in the repository, and the example run twice | 43 of 43 deliberate defects detected; 111 of 111 test inputs match their hand-derived expectations; the example output repeats. The local logs were re-read on 2026-12-22 and show these counts |
+| 2026-12-22 | Previously reported for ECO-AG-001A (handoff of 2026-12-22): pilot tests, packaging checks on isolated copies, and the offline demo run four times in fresh folders | 82 passed; each removed or stray schema copy fails the inventory test; a wheel built from a full copy holds the three core schemas and no pilot file; the demo outputs are byte-identical |
+| 2026-12-22 | Fresh, after ECO-P2-001A: `.\.venv\Scripts\python.exe -m pytest "tests/test_pairing.py::test_refused_purpose_never_hashes_or_parses_the_visit_bytes" -v -p no:cacheprovider --basetemp=.tmp\e01` | 1 passed |
+| 2026-12-22 | Fresh: `.\.venv\Scripts\python.exe -m pytest tests\test_pairing.py -q -rs -p no:cacheprovider --basetemp=.tmp\e02` | 285 passed, 0 skipped |
+| 2026-12-22 | Fresh: `.\.venv\Scripts\python.exe -m pytest -q -rs -p no:cacheprovider --basetemp=.tmp\e03` | 596 passed, 3 skipped (symlink privilege unavailable), 0 failed; CPython 3.13.15, Windows 11 x86-64 |
+| 2026-12-22 | Fresh: `.\.venv\Scripts\python.exe -m pytest pilots\forest-review\tests -q -rs -p no:cacheprovider --basetemp=.tmp\e04` | 82 passed, 0 skipped |
+| 2026-12-22 | Fresh: `.\.venv\Scripts\python.exe examples\pair_audit_demo.py`, run twice | Exit 0 both times; the two outputs are byte-identical, and identical to the output recorded before the ECO-P2-001 fix round |
+| 2026-12-22 | Fresh: reader probes by a scratch script, not in the repository. On disposable copies, a premature read of the visit bytes is inserted into the purpose check and its error swallowed | The revised test fails for the private reader, `csv.reader` and `csv.DictReader`, and when the private instance is replaced by the shared module. The previous version missed all four. Neither version sees a reader bound at import, `_csv.reader` called directly, or parsing by hand |
+| 2026-12-22 | Fresh: the mutation check and the per-case comparison re-run after ECO-P2-001A | 43 of 43 detected; 111 of 111 match, with a table identical to the earlier run |

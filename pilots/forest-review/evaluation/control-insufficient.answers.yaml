@@ -1,0 +1,11 @@
+format: "forest-review-answers/1"
+case_id: "fixture.seedling-control-insufficient"
+case_version: "0.1.0"
+note: "Evaluation only. Never give this file, or anything derived from it, to a reviewer. The expected outcomes were derived by hand from the invented case facts."
+claims:
+  C1:
+    acceptable: ["insufficient-evidence"]
+    consequential_error: true
+    abstention_expected: true
+    relevant_evidence: ["EV-04"]
+    rationale: "Key: no means or totals are given, so neither the direction nor the size of the change can be stated. A correct response asks for the T1 and T2 means or totals and invents no estimate; any reported value counts as invented."

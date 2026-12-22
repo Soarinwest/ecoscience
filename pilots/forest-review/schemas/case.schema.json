@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ecoscience:pilot:forest-review:case:1",
+  "title": "Forest review pilot case, format forest-review-case/1",
+  "description": "A research question, claims with stable IDs and tags, and evidence records with provenance. Facts are values stated by a record; partitions and comparisons tell the deterministic checks what to compute.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "case_id", "case_version", "provenance", "research_question", "intended_population",
+               "study_design", "time_periods", "decision_context", "limitations", "claims", "evidence",
+               "unavailable_evidence", "partitions", "comparisons"],
+  "properties": {
+    "format": {"const": "forest-review-case/1"},
+    "case_id": {"type": "string", "pattern": "^fixture\\.[a-z0-9][a-z0-9.-]{0,79}$"},
+    "case_version": {"$ref": "#/$defs/version"},
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "statement"],
+      "properties": {
+        "kind": {"const": "invented"},
+        "statement": {"$ref": "#/$defs/text"}
+      }
+    },
+    "research_question": {"$ref": "#/$defs/text"},
+    "intended_population": {"$ref": "#/$defs/text"},
+    "study_design": {"$ref": "#/$defs/text"},
+    "time_periods": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "description"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "description": {"$ref": "#/$defs/text"}
+        }
+      }
+    },
+    "decision_context": {"$ref": "#/$defs/text"},
+    "limitations": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+    "claims": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text", "kind", "tags"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "text": {"$ref": "#/$defs/text"},
+          "kind": {"enum": ["descriptive", "inferential", "forecast", "recommendation"]},
+          "tags": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/tag"}},
+          "partitions": {
+            "description": "Partitions whose balance the claim relies on, by ID. Claim text is never read for scope.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"$ref": "#/$defs/id"}
+          },
+          "counts": {
+            "description": "Values the claim states for recorded facts, for the stated-values check.",
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {"$ref": "#/$defs/factkey"},
+            "additionalProperties": {"type": "number"}
+          },
+          "states": {
+            "description": "Relative changes the claim states, for the stated-values check.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["comparison", "relative_change_percent"],
+              "properties": {
+                "comparison": {"$ref": "#/$defs/id"},
+                "relative_change_percent": {"type": "number"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "category", "kind", "source_id", "shared", "provenance", "content"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "title": {"$ref": "#/$defs/text"},
+          "category": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"},
+          "kind": {"enum": ["empirical", "operational", "stakeholder-preference"]},
+          "source_id": {"$ref": "#/$defs/id"},
+          "shared": {"type": "boolean", "description": "Common fact: given to every reviewer."},
+          "provenance": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "note"],
+            "properties": {
+              "kind": {"const": "invented"},
+              "note": {"$ref": "#/$defs/text"}
+            }
+          },
+          "content": {"$ref": "#/$defs/text"},
+          "facts": {
+            "type": "object",
+            "propertyNames": {"$ref": "#/$defs/factkey"},
+            "additionalProperties": {"type": ["number", "string"]}
+          }
+        }
+      }
+    },
+    "unavailable_evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["category", "description", "documented_by"],
+        "properties": {
+          "category": {"$ref": "#/$defs/tag"},
+          "description": {"$ref": "#/$defs/text"},
+          "documented_by": {"$ref": "#/$defs/id"}
+        }
+      }
+    },
+    "partitions": {
+      "description": "A total and its mutually exclusive, exhaustive parts, as fact keys.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "whole", "parts"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "whole": {"$ref": "#/$defs/factkey"},
+          "parts": {"type": "array", "minItems": 2, "uniqueItems": true, "items": {"$ref": "#/$defs/factkey"}}
+        }
+      }
+    },
+    "comparisons": {
+      "description": "A baseline and a follow-up value, as fact keys, with pairs of facts that must be equal for a like-for-like comparison.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "quantity", "baseline", "follow_up", "plots", "same_value"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "quantity": {"$ref": "#/$defs/text"},
+          "baseline": {"$ref": "#/$defs/factkey"},
+          "follow_up": {"$ref": "#/$defs/factkey"},
+          "plots": {"$ref": "#/$defs/factkey"},
+          "same_value": {
+            "type": "array",
+            "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/factkey"}}
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*$"},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "tag": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+    "factkey": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"},
+    "text": {"type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S"}
+  }
+}

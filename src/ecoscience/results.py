@@ -114,11 +114,10 @@ class CheckResult:
         }
 
 
-def decide(results: list[CheckResult], package_count: int, command: str) -> tuple[Outcome, int]:
-    """Overall outcome and exit code. Precedence: ERROR (3) > FAIL (1) > unresolved (4) > 0.
+def blocking_outcome(results) -> tuple[Outcome, int] | None:
+    """Precedence ERROR (3) > mandatory FAIL (1) > mandatory INCONCLUSIVE or NOT_RUN (4), or None.
 
-    A readable registry with no packages is NO_PACKAGES: exit 0 for `list`, which listed
-    everything there is, and exit 4 for `validate-packages`, which validated nothing.
+    Takes any results with `status` and `requirement`, so other result types share this policy.
     """
     mandatory = [r for r in results if r.requirement is Requirement.MANDATORY]
     if any(r.status is Status.ERROR for r in results):
@@ -127,6 +126,18 @@ def decide(results: list[CheckResult], package_count: int, command: str) -> tupl
         return Outcome.BLOCKED, EXIT_FAIL
     if any(r.status in (Status.INCONCLUSIVE, Status.NOT_RUN) for r in mandatory):
         return Outcome.UNRESOLVED, EXIT_UNRESOLVED
+    return None
+
+
+def decide(results: list[CheckResult], package_count: int, command: str) -> tuple[Outcome, int]:
+    """Overall outcome and exit code. Precedence: ERROR (3) > FAIL (1) > unresolved (4) > 0.
+
+    A readable registry with no packages is NO_PACKAGES: exit 0 for `list`, which listed
+    everything there is, and exit 4 for `validate-packages`, which validated nothing.
+    """
+    blocking = blocking_outcome(results)
+    if blocking:
+        return blocking
     if package_count == 0:
         return Outcome.NO_PACKAGES, EXIT_OK if command == "list" else EXIT_UNRESOLVED
     return Outcome.NO_BLOCKING_FINDINGS, EXIT_OK

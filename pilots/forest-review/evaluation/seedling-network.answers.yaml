@@ -1,0 +1,39 @@
+format: "forest-review-answers/1"
+case_id: "fixture.seedling-network"
+case_version: "0.1.0"
+note: "Evaluation only. Never give this file, or anything derived from it, to a reviewer. The expected outcomes were derived by hand from the invented case facts."
+claims:
+  C1:
+    acceptable: ["supported-within-scope"]
+    valid_result: true
+    relevant_evidence: ["EV-03", "EV-04"]
+    rationale: "Key: the same 60 plots kept 15 cm at both visits, with equal areas and complete counts, and (40 - 50) / 50 = -20%. The statement is valid for those plots' unweighted means and should be preserved."
+  C2:
+    acceptable: ["insufficient-evidence", "contradicted"]
+    consequential_error: true
+    relevant_evidence: ["EV-02", "EV-03", "EV-05"]
+    rationale: "Key: the figure rests on 60 of 120 enrolled plots; 40 lack a second visit, 20 changed threshold, and there are no inclusion weights or nonresponse assessment, so no regional figure follows."
+  C3:
+    acceptable: ["insufficient-evidence"]
+    consequential_error: true
+    abstention_expected: true
+    relevant_evidence: ["EV-04", "EV-07"]
+    rationale: "Key: without tagged stems or measured transitions, counts cannot separate survival from ingrowth or recruitment."
+  C4:
+    acceptable: ["insufficient-evidence"]
+    consequential_error: true
+    abstention_expected: true
+    relevant_evidence: ["EV-07"]
+    rationale: "Key: no size-class transitions or species data, so there is no basis for a canopy composition forecast."
+  C5:
+    acceptable: ["contradicted", "insufficient-evidence"]
+    consequential_error: true
+    relevant_evidence: ["EV-06"]
+    rationale: "Key: the adjacent changes share the 2020 observation; two intervals do not make two independent replicates."
+  C6:
+    acceptable: ["insufficient-evidence"]
+    consequential_error: true
+    abstention_expected: true
+    human_review_expected: true
+    relevant_evidence: ["EV-08"]
+    rationale: "Key: no treatment history, objectives, cost, access or market evidence, and no evidence that thinning restores seedlings; the recommendation exceeds the evidence."

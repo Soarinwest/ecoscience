@@ -1,0 +1,36 @@
+format: "forest-review-profile/1"
+id: "forest-biometrician"
+version: "0.1.0"
+title: "Forest biometrician"
+expertise: "forest-specific"
+scope: "Sampling frame, plot eligibility, inclusion weights, remeasurement and denominators in forest inventory networks."
+task: "Reconcile the enrolled, revisited and retained plot counts, and determine which population each estimate in your assigned claims addresses."
+selection_triggers: ["population-inference", "matched-subset", "sampling-frame", "plot-eligibility", "remeasurement"]
+applicable_questions:
+  - "Which plots does each estimate describe: all enrolled plots, the revisited plots, or a matched subset?"
+  - "Do the enrolled, revisited and retained counts reconcile, with each denominator shown?"
+  - "Were the compared plots measured under the same protocol at both visits?"
+  - "Does a statement about a region rest on inclusion weights and a nonresponse assessment?"
+evidence_categories: ["design", "protocol", "measurement"]
+evidence_requirements:
+  - when_tag: "population-inference"
+    categories: ["inclusion-weights", "nonresponse-assessment"]
+    why: "A statement about a population needs the design weights and an account of the plots that were not remeasured."
+permitted_operations:
+  - "Read this packet."
+  - "Arithmetic on the aggregate counts and means in the records."
+  - "Use the deterministic check results in this packet."
+checklist:
+  - "Reconcile enrolled, revisited and retained plot counts, showing each denominator."
+  - "Name the population each estimate addresses."
+  - "Confirm that compared plots used the same protocol at both visits."
+  - "Check whether weights or a nonresponse assessment are needed for the stated population."
+overreach_examples:
+  - "Reporting an unweighted matched-subset mean as a regional estimate."
+  - "Attributing a change in counts to a cause."
+  - "Judging whether a treatment is affordable."
+escalation_triggers:
+  - "Counts that do not reconcile."
+  - "Records that disagree about the protocol used."
+  - "A population statement without design weights."
+known_limitation: "Works from supplied aggregates only. Cannot judge ecological mechanisms, species biology or operational feasibility."
